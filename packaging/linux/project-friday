@@ -56,7 +56,10 @@ sync_code() {
     cp "$SRC/.package-files" "$APP/.package-files"
 }
 
-is_set_up() { cmp -s "$APP/.setup-done" "$APP/uv.lock"; }
+# Setup runs again only when the Python packages changed. uv.lock also holds our own
+# version, and a new number alone is no reason to ask anyone for a setup.
+packages()  { sed '/^name = "project-friday"$/{n;d}' "$1"; }
+is_set_up() { [ -f "$APP/.setup-done" ] && cmp -s <(packages "$APP/.setup-done") <(packages "$APP/uv.lock"); }
 
 # ── first start: check, ask, install ─────────────────────────────────────────
 setup() {

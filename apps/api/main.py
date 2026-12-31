@@ -248,7 +248,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="FRIDAY API Server",
     description="Control plane for Project Friday device pairing and synchronization",
-    version="0.1.0",
+    version="0.1.1",
     lifespan=lifespan,
 )
 

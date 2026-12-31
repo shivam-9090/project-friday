@@ -128,6 +128,16 @@ def test_starting_after_setup(package):
     assert "start" in package.read("calls")
 
 
+def test_a_new_version_number_alone_does_not_ask_for_setup(package):
+    lock = 'name = "project-friday"\nversion = "{}"\n\nname = "requests"\nversion = "{}"\n'
+    package.write(".setup-done", lock.format("1.0", "2.0"))
+    package.release("1.1", {"uv.lock": lock.format("1.1", "2.0")})
+    assert "terminal" not in package.run().stdout
+    assert "start" in package.read("calls").split()
+    package.release("1.2", {"uv.lock": lock.format("1.2", "2.1")})
+    assert "terminal setup" in package.run().stdout
+
+
 def test_new_python_packages_ask_for_setup_again(package):
     package.write(".setup-done", "lock 1")
     package.release("1.1", {"uv.lock": "lock 2"})

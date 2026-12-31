@@ -86,6 +86,7 @@ ApplicationWindow {
     Item {
         id: stage
         width: 1380; height: 916
+        transformOrigin: Item.TopLeft   // x and y below count from the corner, not the middle
         scale: Math.min(win.width / width, win.height / height)
         x: (win.width - width * scale) / 2
         y: (win.height - height * scale) / 2

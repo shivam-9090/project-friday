@@ -41,6 +41,7 @@ from friday_core.security import (
     create_refresh_token,
     generate_challenge_nonce,
     generate_pairing_code,
+    normalize_pairing_code,
     generate_secure_token,
     hash_device_key,
     verify_approval_signature,
@@ -261,6 +262,33 @@ app.add_middleware(
 )
 
 
+# ── Who may talk to this server ────────────────────────────────────────────
+
+def _is_this_computer(request: Request) -> bool:
+    """True only for a program on this computer. A phone that comes in through
+    `tailscale serve` also connects from loopback, but uvicorn then reports the
+    address from X-Forwarded-For, so it does not count as local."""
+    try:
+        return ipaddress.ip_address(request.client.host).is_loopback
+    except (AttributeError, ValueError):
+        return False
+
+
+def _is_our_hostname(host: str) -> bool:
+    """A web page can point its own domain at 127.0.0.1 (DNS rebinding) and then
+    talk to us from the browser as if it were local. Its Host header still
+    carries that domain, so accept only the names this server really has."""
+    name = host.strip().lower()
+    name = name[1:].split("]")[0] if name.startswith("[") else name.split(":")[0]
+    if name == "localhost" or name.endswith(".ts.net"):
+        return True
+    try:
+        ip = ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip in ipaddress.ip_network("100.64.0.0/10")
+
+
 # ── Middleware: Tailscale IP Enforcement ───────────────────────────────────
 
 @app.middleware("http")
@@ -268,6 +296,12 @@ async def enforce_tailscale_only(request: Request, call_next):
     # Skip enforcement if allowed in settings (development override)
     if settings.allow_non_tailscale:
         return await call_next(request)
+
+    if not _is_our_hostname(request.headers.get("host", "")):
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"detail": "Forbidden: Unknown host name."}
+        )
 
     # Health endpoints are usually hit by local process checks on 127.0.0.1
     client_host = request.client.host if request.client else None
@@ -432,11 +466,21 @@ async def health_ready(response: Response, db: AsyncSession = Depends(get_db)):
 
 @app.get("/device/pairing-code", response_model=PairingCodeResponse)
 async def create_pairing_code(
+    request: Request,
     scopes: str = "chat,voice",
     device_name: str = "Anonymous Device",
     db: AsyncSession = Depends(get_db)
 ):
-    """Generates a temporary pairing code shown on local screen to pair new devices."""
+    """Generates a temporary pairing code shown on local screen to pair new devices.
+
+    Only for this computer: whoever can read the code can pair, so another
+    machine on the same Tailscale network must not be able to ask for one.
+    """
+    if not settings.allow_non_tailscale and not _is_this_computer(request):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Ask for the pairing code on the computer that runs FRIDAY.",
+        )
     code = generate_pairing_code()
     scope_list = [s.strip() for s in scopes.split(",") if s.strip()]
     expires_at = datetime.datetime.utcnow() + datetime.timedelta(seconds=settings.security.pairing_code_ttl_secs)
@@ -462,7 +506,7 @@ async def pair_device(req: PairRequest, db: AsyncSession = Depends(get_db)):
     """Pairs a new device by exchanging a valid pairing code for a secure key."""
     # Find matching active code
     stmt = select(PairingCode).where(
-        PairingCode.code == req.code,
+        PairingCode.code == normalize_pairing_code(req.code),
         PairingCode.expires_at > datetime.datetime.utcnow(),
         PairingCode.is_used == False
     )

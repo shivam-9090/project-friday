@@ -16,6 +16,10 @@ wants you to get FRIDAY running on their computer. Follow this file in order.
 
 ## Set it up
 
+On Ubuntu 24.04 or newer and Debian 13, a person can also install the `.deb` from the releases page and open
+FRIDAY from the apps menu. It runs the same steps. Then her folder is
+`~/.local/share/project-friday`, and `project-friday doctor` is the health report.
+
 1. **Look first.** This changes nothing:
 
    ```bash
@@ -83,6 +87,7 @@ wants you to get FRIDAY running on their computer. Follow this file in order.
 | `apps/api/` | Control plane on port 8000 and the web dashboard |
 | `frontend/` | The desktop window (PySide6 + QML) |
 | `mobile/` | Android app (Kotlin), experimental |
+| `packaging/linux/` | The `.deb` package: `./packaging/linux/build-deb.sh` |
 | `persona/soul.md` | How she talks and behaves |
 | `skills/` | How-tos she can follow, one markdown file each |
 

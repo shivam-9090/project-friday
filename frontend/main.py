@@ -457,6 +457,7 @@ def main():
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication(sys.argv)
     app.setApplicationName("FRIDAY")
+    app.setDesktopFileName("project-friday")   # shows the right name and icon in the dock
 
     gui_port = _gui_port()
     api_port = _api_port()

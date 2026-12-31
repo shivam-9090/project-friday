@@ -14,9 +14,11 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.text.method.ScrollingMovementMethod
 import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
@@ -26,7 +28,11 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -46,6 +52,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sphere: FridaySphereView
     private lateinit var stateText: TextView
     private lateinit var caption: TextView
+    // True while the caption holds a general tip. A tip may be replaced by the
+    // next tip; something FRIDAY or the user said may not, or a typed question
+    // would lose its answer the moment the voice state changes.
+    private var captionIsTip = true
     private lateinit var routeText: TextView
     private lateinit var statusText: TextView
     private lateinit var statusDot: View
@@ -119,6 +129,7 @@ class MainActivity : AppCompatActivity() {
         sphere = findViewById(R.id.livingSphere)
         stateText = findViewById(R.id.homeState)
         caption = findViewById(R.id.homeCaption)
+        caption.movementMethod = ScrollingMovementMethod()      // long answers scroll
         routeText = findViewById(R.id.routeText)
         statusText = findViewById(R.id.statusText)
         statusDot = findViewById(R.id.statusDot)
@@ -129,7 +140,9 @@ class MainActivity : AppCompatActivity() {
         requestVoicePermissions()
 
         val root = findViewById<FrameLayout>(R.id.root)
+        keepClearOfSystemBars(findViewById(R.id.content))
         val settingsPanel = findViewById<View>(R.id.settingsPanel)
+        keepClearOfSystemBars(settingsPanel, moveInstead = true)
         findViewById<ImageButton>(R.id.settingsBtn).setOnClickListener {
             TransitionManager.beginDelayedTransition(root, AutoTransition().apply { duration = 220 })
             settingsPanel.visibility = if (settingsPanel.visibility == View.GONE) View.VISIBLE else View.GONE
@@ -255,6 +268,26 @@ class MainActivity : AppCompatActivity() {
         // tied to the same started/stopped lifecycle as the service binding.
     }
 
+    /** Adds the status bar, navigation bar and keyboard to the padding (or margin)
+     * from the layout. fitsSystemWindows would replace that padding instead, which
+     * left every card touching the edge of the screen. */
+    private fun keepClearOfSystemBars(view: View, moveInstead: Boolean = false) {
+        val margins = view.layoutParams as ViewGroup.MarginLayoutParams
+        val top = if (moveInstead) margins.topMargin else view.paddingTop
+        val bottom = if (moveInstead) margins.bottomMargin else view.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime(),
+            )
+            if (moveInstead) v.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = top + bars.top
+                bottomMargin = bottom + bars.bottom
+            } else v.updatePadding(top = top + bars.top, bottom = bottom + bars.bottom)
+            insets
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         bindToService()
@@ -278,29 +311,32 @@ class MainActivity : AppCompatActivity() {
             "vstate" -> showVoiceState(value)
             "level" -> sphere.setAudioLevel(value.toFloatOrNull() ?: 0f)
             "route" -> routeText.text = value
-            "partial" -> caption.text = value
+            "partial" -> showWords(value)
             "heard" -> {
-                caption.text = value
+                showWords(value)
                 showVoiceState("thinking")
             }
             "reply" -> {
-                caption.text = value
+                showWords(value)
                 showVoiceState("speaking")
             }
             "state" -> if (value == "thinking") showVoiceState("thinking")
             "connection" -> when (value) {
-                "online" -> if (prefs.conversational) showVoiceState("armed")
+                "online" -> {
+                    captionIsTip = true      // the "not answering" message is no longer true
+                    showVoiceState(if (prefs.conversational) "armed" else "offline")
+                }
                 "pairing_required" -> {
-                    caption.text = "Pair this phone in the connection console."
+                    showWords("Pair with your PC first: tap the sliders at the top.")
                     showVoiceState("offline")
                 }
                 "offline" -> {
-                    caption.text = "The FRIDAY gateway is offline. Retrying securely…"
+                    showWords("Your PC is not answering. Is FRIDAY running? Trying again…")
                     showVoiceState("offline")
                 }
             }
             "failure" -> {
-                caption.text = value
+                showWords(value)
                 showVoiceState("failed")
             }
         }
@@ -337,14 +373,22 @@ class MainActivity : AppCompatActivity() {
             }
             else -> {
                 sphereState = "offline"; label = "FRIDAY PAUSED"
-                hint = "Tap the sphere to bring FRIDAY back."
+                hint = if (prefs.token.isBlank()) "Pair with your PC first: tap the sliders at the top."
+                    else "Tap the sphere to bring FRIDAY back."
             }
         }
         sphere.setState(sphereState)
         stateText.text = label
-        if (caption.text.isBlank() || state in listOf("armed", "waiting", "waiting_bluetooth", "offline")) {
+        if (caption.text.isBlank() || captionIsTip) {
             caption.text = hint
+            captionIsTip = true
         }
+    }
+
+    private fun showWords(text: String) {
+        caption.text = text
+        caption.scrollTo(0, 0)
+        captionIsTip = false
     }
 
     private fun sendMessage() {
@@ -352,7 +396,7 @@ class MainActivity : AppCompatActivity() {
         if (text.isEmpty()) return
         withFridayService { connected ->
             if (connected.sendChat(text)) {
-                caption.text = text
+                showWords(text)
                 input.setText("")
                 showVoiceState("thinking")
             } else toast("FRIDAY is connecting; your message was not sent")
@@ -495,6 +539,10 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             if (service == null) bindToService()
             when {
+                prefs.token.isBlank() -> {
+                    statusText.text = "NOT PAIRED"
+                    statusDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.bad))
+                }
                 FridayService.connected -> {
                     statusText.text = "PC ONLINE · ${prefs.host}"
                     statusDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.ok))

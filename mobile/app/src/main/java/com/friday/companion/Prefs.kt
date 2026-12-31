@@ -8,7 +8,7 @@ class Prefs(ctx: Context) {
     private val credentials = SecureCredentialStore(ctx)
 
     var host: String
-        get() = sp.getString("host", "baymax.tailnet.ts.net") ?: "baymax.tailnet.ts.net"
+        get() = sp.getString("host", "") ?: ""
         set(v) = sp.edit().putString("host", v).apply()
     var port: String
         get() = sp.getString("port", "443") ?: "443"

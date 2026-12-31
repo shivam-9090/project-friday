@@ -492,12 +492,35 @@ class Pyttsx3TTS:
             pass
 
 
+def _download(url: str, path) -> None:
+    """Save url as path, or leave nothing there. A half-finished file under the
+    real name would count as downloaded and break her voice on every later start."""
+    import requests
+
+    part = path.with_name(path.name + ".part")
+    try:
+        with requests.get(url, stream=True, timeout=30) as r:
+            r.raise_for_status()
+            want = int(r.headers.get("content-length") or 0)
+            done, shown = 0, 0
+            with open(part, "wb") as f:
+                for chunk in r.iter_content(chunk_size=1 << 20):
+                    f.write(chunk)
+                    done += len(chunk)
+                    if want and done * 10 // want > shown:
+                        shown = done * 10 // want
+                        print(f"[tts]   {path.name}: {shown * 10}% of {want // 1_000_000} MB")
+        if want and done != want:
+            raise OSError(f"{path.name}: got {done} of {want} bytes")
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 class KokoroTTS:
     def __init__(self, cfg):
         import os
         from pathlib import Path
-
-        import requests
 
         # kokoro_onnx's phonemizer backend falls back to espeak-ng's own
         # compiled-in default data path (a CI build path from wherever the
@@ -526,11 +549,7 @@ class KokoroTTS:
             for url, path in [(model_url, model_path), (voices_url, voices_path)]:
                 if not path.exists():
                     print(f"[tts] Downloading {url} -> {path}...")
-                    r = requests.get(url, stream=True)
-                    r.raise_for_status()
-                    with open(path, "wb") as f:
-                        for chunk in r.iter_content(chunk_size=8192):
-                            f.write(chunk)
+                    _download(url, path)
             print("[tts] Download complete.")
 
         self.kokoro = Kokoro(str(model_path), str(voices_path))

@@ -17,14 +17,34 @@
 </p>
 
 <p align="center">
-  <a href="#start-in-3-commands">Install</a> ·
+  <a href="#download">Download</a> ·
   <a href="#or-let-your-ai-set-it-up">Let your AI install it</a> ·
   <a href="#what-she-can-do">What she can do</a> ·
   <a href="#what-you-need">What you need</a> ·
   <a href="#what-stays-on-your-computer">Privacy</a>
 </p>
 
-## Start in 3 commands
+## Download
+
+| | File | What you get |
+|---|---|---|
+| **Ubuntu 24.04 or newer, Debian 13** | [`project-friday_0.1.0_all.deb`](https://github.com/shivam-9090/project-friday/releases/latest) | FRIDAY in your apps menu |
+| **Android 8 or newer** | [`friday-companion-0.1.0.apk`](https://github.com/shivam-9090/project-friday/releases/latest) | The phone app, [experimental](#phone-app). It needs the desktop version |
+
+Download the `.deb`, then:
+
+```bash
+sudo apt install ~/Downloads/project-friday_0.1.0_all.deb
+```
+
+Open **FRIDAY** from your apps menu, or run `project-friday`. The file is small because the first
+start does the big part: it checks your computer, tells you exactly what is missing, and asks
+before it downloads anything. After that she opens directly.
+
+Your settings and her memory are in `~/.local/share/project-friday`. An update keeps them, and
+`sudo apt remove project-friday` leaves them there too.
+
+## Or start from the code
 
 ```bash
 git clone https://github.com/shivam-9090/project-friday.git && cd project-friday
@@ -158,8 +178,19 @@ mcp:
 
 ## Phone app
 
-There is an [Android app](mobile/README.md) in this repo. It is **experimental**: you build it
-yourself, and it needs Tailscale and LiveKit. Start with the desktop version.
+The [Android app](mobile/README.md) sends her messages from your phone through your own private
+[Tailscale](https://tailscale.com/download) network. It is **experimental**. Typed messages work;
+talking to her from the phone also needs a LiveKit server and is not tested on a real phone yet.
+
+1. Install Tailscale on the computer and the phone, and sign in to the same account.
+2. On the computer: `tailscale serve --bg 8000`. It prints the address, like `my-pc.tail1234.ts.net`.
+3. While she is running: `project-friday pair`. It prints a 6-digit code that works for 5 minutes.
+   (Started from the code? Use `curl http://127.0.0.1:8000/device/pairing-code`.)
+4. In the app, tap the sliders at the top, type the address and the code, and tap **Pair node**.
+
+Android warns about apps from outside the Play Store. That is expected here. The app asks for the
+microphone, nearby devices (earbuds) and notifications. The other permissions stay off until you
+turn them on.
 
 ## Help build it
 

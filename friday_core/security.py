@@ -186,6 +186,12 @@ def generate_pairing_code() -> str:
     return f"FR-{digits}"
 
 
+def normalize_pairing_code(typed: str) -> str:
+    """The phone has a number keyboard, so people type only the six digits."""
+    digits = typed.strip().upper().removeprefix("FR-").replace(" ", "")
+    return f"FR-{digits}"
+
+
 def generate_secure_token() -> str:
     """Generate a highly secure random string for keys/tokens."""
     return secrets.token_hex(32)

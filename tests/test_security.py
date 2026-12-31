@@ -11,8 +11,15 @@ sys.path.append(str(ROOT_DIR))
 import pytest
 from unittest.mock import MagicMock
 
-from friday_core.security import generate_pairing_code, hash_device_key
+from friday_core.security import generate_pairing_code, hash_device_key, normalize_pairing_code
 from friday.tools import ToolRegistry
+
+
+@pytest.mark.parametrize("typed", ["148911", "FR-148911", " fr-148911 ", "148 911"])
+def test_the_phone_may_send_only_the_digits(typed):
+    # The app has a number keyboard. The server used to compare with "FR-148911"
+    # exactly, so no phone could ever pair.
+    assert normalize_pairing_code(typed) == "FR-148911"
 
 
 def test_pairing_code_length():

@@ -92,6 +92,7 @@ def test_websocket_legacy_commands_and_mappings():
         mock_output.speech_text = "mock reply speech"
         mock_output.generation_id = "test-gen-id"
         mock_output.thinking = "some thinking"
+        mock_output.continue_listening = True
         mock_orchestrator.process_turn.return_value = mock_output
 
         # Local control token — loopback-only, and never a shipped default.

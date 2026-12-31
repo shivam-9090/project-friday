@@ -1,7 +1,11 @@
 # FRIDAY for Android (experimental)
 
-> **Experimental.** The app builds and pairs, but it needs your own Tailscale HTTPS name
-> and LiveKit server. Start with the desktop version first.
+> **Experimental.** Typed messages work over your own Tailscale network. Voice also needs a
+> LiveKit server and is not tested on a real phone yet. Start with the desktop version first.
+
+**Just want to use it?** Download the APK from
+[releases](https://github.com/shivam-9090/project-friday/releases/latest) and follow the four steps
+in the [main README](../README.md#phone-app). The rest of this page is for developers.
 
 The phone uses two authenticated channels:
 
@@ -106,7 +110,8 @@ visible user action.
 
 1. Start the API gateway, PostgreSQL, Redis, LiveKit server and LiveKit agent.
 2. Configure a trusted HTTPS/WSS hostname and a strong LiveKit API secret.
-3. Generate a pairing code through the API control plane.
+3. Generate a pairing code on the computer that runs FRIDAY:
+   `curl http://127.0.0.1:8000/device/pairing-code`. Other computers are refused.
 4. Enter the gateway hostname and TLS port (normally `443`) in the app.
 5. Enter the pairing code and tap **Pair node**.
 6. Grant microphone, nearby-device and notification permissions.

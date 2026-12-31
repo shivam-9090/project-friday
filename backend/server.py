@@ -33,6 +33,27 @@ EYE_PATH = os.path.join(tempfile.gettempdir(), "friday_eye.jpg")
 READY_FILE = pathlib.Path(tempfile.gettempdir()) / "friday_ready"
 
 
+class ListenRetry:
+    """How long to wait before listening again. Without a working microphone every
+    try fails at once, and trying again at once wrote gigabytes of the same error
+    to the log. Typed messages still get through while this waits."""
+
+    READY, SLOWEST = 0.05, 30.0
+
+    def __init__(self):
+        self.worked()
+
+    def worked(self) -> None:
+        self.wait, self._last = self.READY, None
+
+    def failed(self, error: Exception) -> bool:
+        """Slow down. True when this error is new and should be shown."""
+        self.wait = min(self.SLOWEST, max(1.0, self.wait * 2))
+        new = repr(error) != self._last
+        self._last = repr(error)
+        return new
+
+
 def main(cfg_path: str | None = None):
     if not acquire():
         print("[friday] a backend is already running — only one backend at a time. "
@@ -57,17 +78,20 @@ def main(cfg_path: str | None = None):
     # Signal to any polling watcher (run_backend.sh, tests, systemd, etc.)
     READY_FILE.touch()
 
+    retry = ListenRetry()
     try:
         while True:
             try:
-                cmd = hub.commands.get(timeout=0.05)
+                cmd = hub.commands.get(timeout=retry.wait)
             except queue.Empty:
                 if listening:
                     try:
                         friday.tick()
+                        retry.worked()
                     except Exception as e:  # noqa: BLE001
-                        traceback.print_exc()
-                        hub.broadcast("error", str(e))
+                        if retry.failed(e):
+                            traceback.print_exc()
+                            hub.broadcast("error", str(e))
                 continue
 
             c = cmd.get("cmd")

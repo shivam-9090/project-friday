@@ -32,6 +32,7 @@ if [ -z "$PYTHON_PATH" ]; then
     exit 1
 fi
 echo "[friday] using python: $PYTHON_PATH"
+export PYTHONUNBUFFERED=1      # logs show each line at once, also when sent to a file
 
 # ── 1b. Make sure Node/npx is actually reachable ────────────────────────────
 # Several MCP servers (filesystem, memory-graph, browser, sequential-thinking,
@@ -155,7 +156,7 @@ env PYTHONPATH="$DIR" \
 SERVER_PID=$!
 
 # Poll for the ready-file that server.py writes once models + MCP are loaded.
-# Timeout: 120 s (model warm-up on first boot can take a while).
+# After 120 s it only stops reporting: a first start may still be downloading.
 echo "  Waiting for backend to finish loading..."
 MAX_WAIT=120
 for i in $(seq 1 $MAX_WAIT); do

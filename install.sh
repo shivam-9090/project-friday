@@ -73,7 +73,11 @@ case $TIER in full) WANT=35;; mid) WANT=25;; *) WANT=18;; esac
 if [ "$MISSING" -eq 1 ]; then
     printf '\nInstall the items marked ✗, then run this again.\n'; exit 1
 fi
-if [ "$CHECK" -eq 1 ]; then printf '\nEverything needed is here. Run ./install.sh to install.\n'; exit 0; fi
+if [ "$CHECK" -eq 1 ]; then
+    printf '\nEverything needed is here.\n'
+    [ -n "${FRIDAY_START:-}" ] || echo 'Run ./install.sh to install.'
+    exit 0
+fi
 
 # ── 2. python packages, inside this folder (.venv) ───────────────────────────
 step "2/5  Installing Python packages into .venv"
@@ -133,4 +137,4 @@ else
     ok "models ready (the voice and hearing models download on first start)"
 fi
 
-printf '\n\033[1mDone.\033[0m Start her with:  ./start-friday.sh\nThen say "hey friday", or type in the window.\n'
+printf '\n\033[1mDone.\033[0m Start her with:  %s\nThen say "hey friday", or type in the window.\n' "${FRIDAY_START:-./start-friday.sh}"

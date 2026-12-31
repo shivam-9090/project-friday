@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=FRIDAY
+GenericName=Voice assistant
+Comment=A voice assistant that lives on your own computer
+Exec=project-friday
+Icon=project-friday
+Terminal=false
+Categories=Utility;
+Keywords=assistant;voice;ai;friday;
+StartupWMClass=project-friday

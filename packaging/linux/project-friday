@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# ── The "project-friday" command that the .deb package installs ──────────────
+#   project-friday            start FRIDAY (the first time, set her up)
+#   project-friday setup      run the setup again
+#   project-friday pair       a code for the phone app (while she is running)
+#   project-friday doctor     health report
+#   project-friday folder     print the folder with your settings and her memory
+#   project-friday --version
+#
+# The package is read-only and shared. Everything FRIDAY learns belongs to you, so
+# she runs from a copy in your home folder. An update of the package refreshes the
+# code there and keeps your settings, notes and memory.
+set -euo pipefail
+
+SRC="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/project-friday" && pwd)"
+APP="${PROJECT_FRIDAY_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/project-friday}"
+LOG="$APP/logs/desktop.log"
+VERSION="$(cat "$SRC/VERSION")"
+
+say()    { printf '%s\n' "$*"; }
+notify() { say "$*"; command -v notify-send >/dev/null && notify-send -a FRIDAY -i project-friday FRIDAY "$*" 2>/dev/null || true; }
+
+# Files you are meant to edit. If you changed one, an update never touches it.
+is_yours() { case "$1" in persona/*|skills/*|vault/*|friday-notes/*) return 0 ;; *) return 1 ;; esac; }
+
+# ── copy the code from the package into your folder ──────────────────────────
+# .package-files lists every packaged file with its checksum, so we can tell what
+# you changed and what a new version removed.
+sync_code() {
+    cmp -s "$SRC/.package-files" "$APP/.package-files" && return 0
+    say "Preparing FRIDAY $VERSION in $APP"
+    mkdir -p "$APP"
+    local -A was=() now=()
+    local sum path
+    if [ -f "$APP/.package-files" ]; then
+        while read -r sum path; do was["$path"]=$sum; done < "$APP/.package-files"
+    fi
+    while read -r sum path; do
+        now["$path"]=1
+        if [ -f "$APP/$path" ]; then
+            local have; have="$(sha256sum < "$APP/$path")"; have="${have%% *}"
+            [ "$have" = "$sum" ] && continue
+            if [ "$have" != "${was[$path]:-}" ]; then
+                if is_yours "$path"; then say "  keeping your $path"; continue; fi
+                cp -p "$APP/$path" "$APP/$path.yours"
+                say "  you had changed $path. Your copy is now $path.yours"
+            fi
+        fi
+        mkdir -p "$(dirname "$APP/$path")"
+        cp "$SRC/$path" "$APP/$path"
+    done < "$SRC/.package-files"
+    for path in "${!was[@]}"; do
+        [ -n "${now[$path]:-}" ] || is_yours "$path" || rm -f "$APP/$path"
+    done
+    # Last, so an interrupted copy starts over next time.
+    cp "$SRC/.package-files" "$APP/.package-files"
+}
+
+is_set_up() { cmp -s "$APP/.setup-done" "$APP/uv.lock"; }
+
+# ── first start: check, ask, install ─────────────────────────────────────────
+setup() {
+    if [ ! -t 0 ]; then open_terminal setup; exit 0; fi
+    export PATH="$HOME/.local/bin:$PATH"      # where uv installs itself
+    export FRIDAY_START=project-friday        # what install.sh tells people to run
+    say; say "FRIDAY needs a one-time setup."; say
+    until "$APP/install.sh" --check; do
+        ask "Press Enter to check again, or type q to stop: "
+        [ "$REPLY" = q ] && exit 1
+    done
+    say
+    say "Next, FRIDAY downloads her Python packages (about 3.5 GB) and the AI model"
+    say "named above: 17 GB for the full setup, 10 GB for mid, 3.3 GB for small."
+    ask "Start the download? [Y/n] "
+    case "$REPLY" in [Nn]*) say "Nothing was downloaded."; exit 1 ;; esac
+    if ! "$APP/install.sh" "$@"; then
+        ask "Setup stopped. The reason is above. Press Enter to close. "
+        exit 1
+    fi
+    cp "$APP/uv.lock" "$APP/.setup-done"
+}
+
+ask() { REPLY=""; read -r -p "$1" || { say; exit 1; }; }
+
+open_terminal() {
+    local self; self="$(readlink -f "${BASH_SOURCE[0]}")"
+    local t
+    for t in xdg-terminal-exec x-terminal-emulator gnome-terminal ptyxis konsole xfce4-terminal xterm; do
+        command -v "$t" >/dev/null || continue
+        case "$t" in
+            xdg-terminal-exec)     exec "$t" "$self" "$@" ;;
+            gnome-terminal|ptyxis) exec "$t" -- "$self" "$@" ;;
+            xfce4-terminal)        exec "$t" -x "$self" "$@" ;;
+            *)                     exec "$t" -e "$self" "$@" ;;
+        esac
+    done
+    notify "Open a terminal and run: project-friday setup"
+    exit 1
+}
+
+start() {
+    is_set_up || setup
+    export PATH="$HOME/.local/bin:$PATH"
+    mkdir -p "$APP/logs"
+    # Only one FRIDAY at a time. Her helpers must not inherit the lock (9>&-),
+    # or a background Ollama would keep it after she is closed.
+    exec 9>"$APP/.lock"
+    if ! flock -n 9; then notify "FRIDAY is already running."; exit 0; fi
+    if [ -f "$APP/backend/voices/kokoro-v1.0.onnx" ]; then notify "Waking up."
+    else notify "Waking up. This first start downloads up to 3.4 GB, so it can take a while."; fi
+    local code=0
+    if [ -t 1 ]; then
+        "$APP/start-friday.sh" 9>&- || code=$?
+    else
+        "$APP/start-friday.sh" >"$LOG" 2>&1 </dev/null 9>&- || code=$?
+    fi
+    [ "$code" -eq 0 ] || notify "FRIDAY stopped because of a problem. Details: $([ -t 1 ] && echo above || echo "$LOG")"
+    return "$code"
+}
+
+pair() {
+    local port reply code
+    port="$(sed -n 's/^API_PORT=//p' "$APP/.env" 2>/dev/null | tail -1)"
+    reply="$(curl -sf "http://127.0.0.1:${port:-8000}/device/pairing-code")" ||
+        { say "Start FRIDAY first, then run this again."; exit 1; }
+    code="$(sed -n 's/.*"code":"FR-\([0-9]*\)".*/\1/p' <<<"$reply")"
+    say "Pairing code: $code   (works once, for 5 minutes)"
+}
+
+case "${1:-start}" in
+    start)          sync_code; start ;;
+    setup)          shift; sync_code; setup "$@" ;;
+    pair)           pair ;;
+    doctor)         sync_code; exec "$APP/doctor.sh" ;;
+    folder)         say "$APP" ;;
+    -v|--version)   say "project-friday $VERSION" ;;
+    -h|--help)      sed -n '3,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    *)              say "unknown command: $1 (try --help)"; exit 2 ;;
+esac

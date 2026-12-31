@@ -1,0 +1,22 @@
+name: Idea
+description: Something she should be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should she do?
+      description: An example of what you would say to her, and what should happen.
+      placeholder: '"hey friday, ..."'
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help you?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I would like to build or test this

@@ -1,0 +1,34 @@
+name: Something is broken
+description: She does not start, hear, answer or behave
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did or said, what you expected, and what she did.
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How did you install her?
+      options: [The .deb package, From the code with install.sh, The Android app]
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Your computer
+      description: Linux version, graphics card and its memory
+      placeholder: Ubuntu 24.04, RTX 4070 12 GB
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Health report
+      description: |
+        Run `project-friday doctor` (from the code: `./doctor.sh`) and paste the result.
+        Read it first and remove anything private. Never paste your `.env` file.
+      render: text

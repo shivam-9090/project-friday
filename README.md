@@ -1,28 +1,34 @@
-<p align="center">
-  <img src="docs/images/hero.png" alt="The FRIDAY desktop window: a glowing reactor in the center, system gauges on the left, the conversation on the right" width="100%">
-</p>
-
 <h1 align="center">Project Friday</h1>
 
 <p align="center">
-  <b>A voice assistant that lives on your own computer.</b><br>
+  <b>I built Iron Man's FRIDAY for Linux. She runs on your PC, with no API key.</b><br>
   Say "hey friday". She listens, answers out loud, remembers you, sees your screen when you ask, and gets things done.
 </p>
 
 <p align="center">
+  <a href="https://github.com/shivam-9090/project-friday/releases/latest"><img alt="Newest release" src="https://img.shields.io/github/v/release/shivam-9090/project-friday?color=46e6ff"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-46e6ff"></a>
-  <img alt="Python 3.11 or 3.12" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-46e6ff">
   <img alt="Runs on Linux" src="https://img.shields.io/badge/runs%20on-Linux-46e6ff">
   <img alt="No API key needed" src="https://img.shields.io/badge/API%20key-not%20needed-46e6ff">
 </p>
 
 <p align="center">
-  <a href="#download">Download</a> ·
+  <a href="#download"><b>Download</b></a> ·
   <a href="#or-let-your-ai-set-it-up">Let your AI install it</a> ·
   <a href="#what-she-can-do">What she can do</a> ·
   <a href="#what-you-need">What you need</a> ·
-  <a href="#what-stays-on-your-computer">Privacy</a>
+  <a href="#what-stays-on-your-computer">Privacy</a> ·
+  <a href="https://github.com/shivam-9090/project-friday/discussions">Ask a question</a>
 </p>
+
+https://github.com/user-attachments/assets/8b671123-313e-4b84-9af9-8ac540fcb4fa
+
+<p align="center">
+  🔊 <b>Turn the sound on.</b> The question is a test voice. Her voice, her answer and the wait are real,
+  recorded on an RTX 5090.
+</p>
+
+<p align="center">Do you like her? A ⭐ helps other people find her.</p>
 
 ## Download
 
@@ -112,7 +118,7 @@ The installer chooses by the memory of your NVIDIA graphics card:
 | Less, or none | `qwen3.5:4b`, no vision | 3.3 GB | Not this one. Another 4B model worked, but it made things up and repeated itself. Slow without a graphics card |
 
 Want another one? `./install.sh --model NAME` takes any Ollama model that supports tools.
-If you try the untested rows, please [tell us how it went](https://github.com/shivam-9090/project-friday/issues).
+If you try the untested rows, please [tell us how it went](https://github.com/shivam-9090/project-friday/discussions).
 
 ## How it works
 
@@ -194,9 +200,13 @@ turn them on.
 
 ## Help build it
 
-Bug reports, ideas and pull requests are welcome in
-[issues](https://github.com/shivam-9090/project-friday/issues). Working with an AI agent? It will
-read [AGENTS.md](AGENTS.md), which explains the code and the rules.
+You don't have to write code. Trying her on your computer and telling us how it went helps a lot.
+
+- **Questions and ideas:** [Discussions](https://github.com/shivam-9090/project-friday/discussions)
+- **Something is broken:** [open an issue](https://github.com/shivam-9090/project-friday/issues/new/choose)
+- **Want to build?** Start with [CONTRIBUTING.md](CONTRIBUTING.md) and a
+  [good first issue](https://github.com/shivam-9090/project-friday/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+  Working with an AI agent? It will read [AGENTS.md](AGENTS.md).
 
 New features are shown in short videos on [YouTube](https://www.youtube.com/@shivamvaghaniai).
 

@@ -844,7 +844,7 @@ class Brain:
         if skipped is None:
             deliver()
             return (msg.get("content") or "").strip()
-        logbook.get().warning(f"[brain] still no tool for '{skipped.kind}' — not saying the guess")
+        logbook.get().warning(f"[brain] '{skipped.kind}' is still a guess — not saying it")
         msg["content"] = skipped.sorry           # history must not keep the guess either
         if say:
             say(skipped.sorry)
@@ -941,7 +941,7 @@ class Brain:
                 note = grounding.nudge(skipped, self._tool_names()) if skipped and not nudged else None
                 if note:
                     logbook.get().warning(
-                        f"[brain] answered '{skipped.kind}' without a tool — asking again")
+                        f"[brain] the '{skipped.kind}' answer was a guess — asking again")
                     nudged = True
                     self.messages.pop()          # or the guess becomes the next example
                     correction = {"role": "user", "content": note}

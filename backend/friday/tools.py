@@ -14,6 +14,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
+from friday import grounding
 from friday.launch import launch_and_verify, open_in_browser
 
 from friday_core.kernel.schema_policy import (
@@ -1112,7 +1113,7 @@ class ToolRegistry:
         return "\n".join(lines)
 
     def _get_time(self) -> str:
-        return _dt.datetime.now().strftime("%A %d %B %Y, %I:%M %p").lower()
+        return grounding.clock()
 
     def _web_search(self, query: str = None,
                      # common aliases the model uses

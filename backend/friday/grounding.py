@@ -6,6 +6,9 @@ nothing added. Measured with Qwen3.5 4B: "add ... to my tasks" used the tool 15
 times out of 15 with a short prompt and 0 out of 10 with the full persona. A
 rule in the prompt helps but does not hold once one guess is in the history.
 
+She also misread the date she was given: "thursday, january 1st" on december 31.
+That one needs no tool, because this program knows the date and can compare.
+
 So `check` runs on every reply before it is spoken. It only speaks up when the
 user clearly asked for one of the things below, no fitting tool was used in this
 turn, and the reply still sounds like an answer. Everything else passes.
@@ -27,7 +30,13 @@ RULES = """## doing things and stating facts (this beats everything above)
 def clock(now: _dt.datetime | None = None) -> str:
     """The note that tells her what time it is. Without it she made one up."""
     now = now or _dt.datetime.now()
-    return now.strftime("right now it is %A %d %B %Y, %I:%M %p (local time).").lower()
+    return f"right now it is {_spoken(now)} (local time)."
+
+
+def _spoken(now: _dt.datetime) -> str:
+    # Month before day: Qwen3.5 4B misread "thursday 31 december 2026" as
+    # january 1st in 3 answers out of 18, and this order in none.
+    return f"{now:%I:%M %p} on {now:%A}, {now:%B} {now.day}, {now.year}".lstrip("0").lower()
 
 
 @dataclass(frozen=True)
@@ -39,6 +48,7 @@ class Need:
     answered: re.Pattern       # the reply sounds as if it was done
     sorry: str                 # said when she still did not use a tool
     is_action: bool = True
+    note: str = ""             # what to tell her instead of "call a tool"
 
 
 def _re(pattern: str) -> re.Pattern:
@@ -89,11 +99,56 @@ _ADMITS = _re(r"\b(?:could\s?n['’]?t|cannot|can['’]?t|unable|not able|did\s?
               r"no tool|not available|unavailable|failed|error)\b")
 
 
-def check(user_text: str, reply: str, used_tools) -> Need | None:
+# ── the time and date, which this program knows better than any model ────────
+_ASKS_CLOCK = _re(
+    r"\bwhat (?:time|day|date) is it\b(?! (?:going|in|at|on|for|when|there|over|that)\b)"
+    r"|\bwhat(?:['’]?s| is) (?:the|today['’]?s) (?:current |exact )?(?:time|date|day)\b"
+    r"(?! (?:of|in|at|on|for|when|there|limit|difference|zone)\b)"
+    r"|\bwhat (?:day|date) is today\b|\btell me the (?:time|date)\b(?! (?:of|in|at|on|for|when)\b)")
+_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+_M = "|".join(_MONTHS)
+_DATE = _re(rf"\b({_M})\s+(\d{{1,2}})(?!\d)|\b(\d{{1,2}})(?:st|nd|rd|th)?(?: of)?\s+({_M})\b")
+# Not "friday" on its own: that is also her name.
+_DAY = _re(r"\b(monday|tuesday|wednesday|thursday|saturday|sunday|friday(?=,? (?:the |\d|(?:" + _M + r")\b)))\b")
+_TIME = _re(r"\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?m\b)?")
+
+
+def _contradicts(reply: str, now: _dt.datetime) -> bool:
+    """Whether the reply names a time or date, and never the right one."""
+    dates = [((a or d).lower(), int(b or c)) for a, b, c, d in _DATE.findall(reply)]
+    if dates and (_MONTHS[now.month - 1], now.day) not in dates:
+        return True
+    days = [d.lower() for d in _DAY.findall(reply)]
+    if days and _DAYS[now.weekday()] not in days:
+        return True
+    years = re.findall(r"\b20\d\d\b", reply)
+    if years and str(now.year) not in years:
+        return True
+    times = _TIME.findall(reply)
+    # Two minutes either way: the answer takes a moment, and so does the clock.
+    near = [now + _dt.timedelta(minutes=m) for m in range(-2, 3)]
+    return bool(times) and not any(
+        int(h) % 12 == n.hour % 12 and int(m) == n.minute and (not half or (half.lower() == "p") == (n.hour >= 12))
+        for h, m, half in times for n in near)
+
+
+def _check_clock(user_text: str, reply: str, now: _dt.datetime) -> Need | None:
+    if not _ASKS_CLOCK.search(user_text) or not _contradicts(reply, now):
+        return None
+    return Need("clock", _ASKS_CLOCK, _re("get_time"), _TIME, f"it's {_spoken(now)}, boss.", is_action=False,
+                note=f"(automatic check, not boss: the time or date in that answer is wrong. {clock(now)} "
+                     "answer boss again with exactly that.)")
+
+
+def check(user_text: str, reply: str, used_tools, now: _dt.datetime | None = None) -> Need | None:
     """The need this reply skipped, or None when the reply is fine."""
     user_text, reply = user_text or "", (reply or "").strip()
     if not reply:
         return None                     # an empty reply has its own fallback
+    wrong = _check_clock(user_text, reply, now or _dt.datetime.now())
+    if wrong:
+        return wrong                    # even after get_time: she can misread its answer
     used = list(used_tools)
     for need in _NEEDS:
         if not need.asked.search(user_text):
@@ -111,6 +166,8 @@ def check(user_text: str, reply: str, used_tools) -> Need | None:
 
 def nudge(need: Need, available) -> str | None:
     """What to tell the model so that it uses the tool, or None if it has none."""
+    if need.note:
+        return need.note
     fitting = [name for name in available if need.tools.search(name)]
     if not fitting:
         return None

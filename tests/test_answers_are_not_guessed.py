@@ -146,7 +146,51 @@ def test_an_early_guess_cannot_be_the_answer_either():
 
 def test_the_clock_note():
     assert grounding.clock(dt.datetime(2026, 12, 31, 12, 29)) == \
-        "right now it is thursday 31 december 2026, 12:29 pm (local time)."
+        "right now it is 12:29 pm on thursday, december 31, 2026 (local time)."
+    assert "9:05 am on friday, january 1, 2027" in grounding.clock(dt.datetime(2027, 1, 1, 9, 5))
+
+
+NOW = dt.datetime(2026, 12, 31, 13, 29)
+
+
+@pytest.mark.parametrize("asked, reply", [
+    ("what time is it?", "boss, it's 1:29 pm on thursday, january 1st 2027."),        # seen in 0.1.1 tests
+    ("what day is it?", "today is saturday 15 march 2025."),
+    ("what's the date today?", "it's the 1st of january, boss."),
+    ("what time is it?", "it's 3:42 pm, boss."),
+    ("what time is it?", "it's 1:29 am, boss."),
+    ("what's today's date?", "december 31, 2025."),
+    ("what day is it today?", "it's wednesday, boss."),
+])
+def test_a_wrong_time_or_date_is_caught(asked, reply):
+    need = grounding.check(asked, reply, ["get_time"], NOW)
+    assert need is not None and need.kind == "clock"
+    assert "1:29 pm on thursday, december 31, 2026" in need.sorry
+    assert "december 31, 2026" in grounding.nudge(need, [])
+
+
+@pytest.mark.parametrize("asked, reply", [
+    ("what time is it?", "boss, it's 1:29 pm on thursday, december 31st, 2026."),
+    ("what time is it?", "it's 13:30, boss."),
+    ("what day is it?", "thursday the 31st of december. tomorrow is january 1st, 2027, and it's 2026 for a few more hours."),
+    ("what day is it?", "it's thursday, boss. friday here if you need me."),
+    ("what time is it in tokyo?", "it's 5:29 pm there, on thursday."),
+    ("what time is it going to rain?", "around 6:00 pm."),
+    ("what's the date of my exam?", "january 8th, boss."),
+    ("when is new year?", "january 1st, boss."),
+])
+def test_a_right_time_or_another_question_passes(asked, reply):
+    assert grounding.check(asked, reply, ["get_current_weather"], NOW) is None
+
+
+@pytest.mark.parametrize("streaming", [True, False])
+def test_a_date_that_stays_wrong_is_replaced_by_the_real_one(streaming):
+    wrong = _say("it's the 40th of may, boss, may 40.")
+    brain = _StubBrain(_Tools(), [wrong, wrong])
+    out, spoken = _run(brain, "what's the date today?", streaming)
+    now = dt.datetime.now()
+    assert f"{now:%B} {now.day}, {now.year}".lower() in out.display_text
+    assert not streaming or "40" not in " ".join(spoken)
 
 
 def test_every_turn_carries_exactly_one_current_time():

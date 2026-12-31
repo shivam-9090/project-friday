@@ -1,0 +1,95 @@
+# ── python ──────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+
+# ── runtime state (friday writes these while running) ───────────────────
+logs/
+workspace/
+backend/workspace/
+# Session logs from DashboardLogHandler — contain full request lines.
+observer/
+sandbox/
+
+# ── vector DB / obsidian state (generated, not source) ──────────────────
+vault/.chroma/
+vault/.obsidian/workspace.json
+vault/.obsidian/workspace-mobile.json
+vault/.obsidian/.trash/
+# Exclude vendored plugin binaries/scripts, themes, and zip archives, keeping configurations
+vault/.obsidian/plugins/**/*.js
+vault/.obsidian/plugins/**/*.css
+vault/.obsidian/plugins/**/*.wasm
+vault/.obsidian/themes/**/*.css
+vault/**/*.zip
+agenda/journal.jsonl
+
+
+# ── playwright MCP session logs (auto-generated) ────────────────────────
+backend/.playwright-mcp/
+
+# ── big model / media binaries (downloaded on setup, not source) ────────
+# voice model files are large (up to 400MB) — download separately
+backend/voices/*.onnx
+backend/voices/*.bin
+backend/voices/*.onnx.json
+
+# audio samples (optional, re-record anytime)
+voice-samples/
+
+# ── android (mobile/) ────────────────────────────────────────────────────
+mobile/local.properties
+mobile/.gradle/
+mobile/build/
+mobile/app/build/
+mobile/.idea/
+mobile/app/release/
+*.apk
+*.aab
+
+# ── editor / os noise ────────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# ── secrets & local overrides ────────────────────────────────────────────
+.env
+.env.bak.*
+# Live systemd secrets. The tracked template is infra/systemd/friday.env.example
+infra/systemd/friday.env
+*.local.yaml
+*.local.yml
+secrets.yaml
+
+# ── test temporary folders ───────────────────────────────────────────────
+friday-notes-test/
+
+# ── what FRIDAY learns about YOU (never commit this) ─────────────────────
+persona/*
+!persona/soul.md
+vault/*
+!vault/index.md
+!vault/baymax-memories/
+vault/baymax-memories/*
+!vault/baymax-memories/.gitkeep
+agenda/
+friday-notes/*
+!friday-notes/.gitkeep
+knowledge/
+sandbox/
+observer/
+backend/friday_notes.md
+.env.*
+!.env.example
+
+# voice files: downloaded on first start
+voices/

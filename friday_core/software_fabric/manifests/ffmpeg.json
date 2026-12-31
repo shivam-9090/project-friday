@@ -1,0 +1,54 @@
+{
+  "id": "ffmpeg",
+  "name": "FFmpeg / ffprobe",
+  "version": "6.1",
+  "control_method": "cli",
+  "available": false,
+  "executable": "ffmpeg",
+  "capabilities": [
+    {
+      "id": "ffprobe.media.inspect",
+      "operation": "media.inspect",
+      "description": "Read container, stream, codec, duration and format metadata.",
+      "entrypoint": "ffprobe",
+      "risk": "R0",
+      "modes": ["LOCAL", "AWAY", "LOCKED"],
+      "latency_cost": 0.3,
+      "compute_cost": 0.1,
+      "resources": {"cpu_cores": 0.25, "disk_mb": 1},
+      "retry_policy": {"max_attempts": 2, "initial_backoff_seconds": 0.1},
+      "reliability": 0.99,
+      "independently_verifiable": true
+    },
+    {
+      "id": "ffmpeg.media.transcode",
+      "operation": "media.transcode",
+      "description": "Create a bounded output file in the approved workspace.",
+      "entrypoint": "ffmpeg",
+      "risk": "R1",
+      "modes": ["LOCAL", "AWAY"],
+      "dependencies": ["media.inspect"],
+      "requires_workspace": true,
+      "latency_cost": 2.0,
+      "compute_cost": 3.0,
+      "resources": {"cpu_cores": 2.0, "disk_mb": 1024},
+      "reliability": 0.98,
+      "independently_verifiable": false
+    },
+    {
+      "id": "ffprobe.media.verify",
+      "operation": "media.verify",
+      "description": "Verify that an output is readable and matches expected media properties.",
+      "entrypoint": "ffprobe",
+      "risk": "R0",
+      "modes": ["LOCAL", "AWAY", "LOCKED"],
+      "latency_cost": 0.3,
+      "compute_cost": 0.1,
+      "resources": {"cpu_cores": 0.25, "disk_mb": 1},
+      "retry_policy": {"max_attempts": 2, "initial_backoff_seconds": 0.1},
+      "reliability": 0.99,
+      "independently_verifiable": true
+    }
+  ],
+  "circuit_breaker": {"failure_threshold": 3, "recovery_timeout_seconds": 20}
+}

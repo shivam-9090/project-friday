@@ -1,0 +1,19 @@
+[Unit]
+Description=FRIDAY API Control Plane
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=YOUR_USER
+WorkingDirectory=/opt/project-friday
+EnvironmentFile=/opt/project-friday/infra/systemd/friday.env
+ExecStart=/opt/project-friday/.venv/bin/python -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=friday-api
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg0">#04070A</color>
+    <color name="bg1">#091017</color>
+    <color name="ink">#030609</color>
+    <color name="accent">#75E9FF</color>
+    <color name="accent_muted">#86C8D6</color>
+    <color name="accent_blue">#7696FF</color>
+    <color name="glass">#0DFFFFFF</color>
+    <color name="glass_strong">#16FFFFFF</color>
+    <color name="glass_stroke">#2A8FB4C2</color>
+    <color name="panel">#D90A1015</color>
+    <color name="panel_stroke">#2075E9FF</color>
+    <color name="composer">#F00A1015</color>
+    <color name="console">#FA0A1015</color>
+    <color name="console_stroke">#4075E9FF</color>
+    <color name="field_line">#52738691</color>
+    <color name="text">#EDF8FC</color>
+    <color name="text_soft">#B7C9D0</color>
+    <color name="text_dim">#667983</color>
+    <color name="muted">#82949D</color>
+    <color name="bubble_friday">#142029</color>
+    <color name="ok">#68F5C0</color>
+    <color name="bad">#FF718D</color>
+    <color name="warning">#FFC24A</color>
+    <!-- Decorative drawable stops; kept here so no theme color is hidden in XML. -->
+    <color name="icon_base">#FFFFFF</color>
+    <color name="bubble_fab_start">#CC46E6FF</color>
+    <color name="bubble_fab_center">#AA2E8FD6</color>
+    <color name="bubble_fab_end">#EE0B1422</color>
+    <color name="bubble_friday_fill">#26BFE9FF</color>
+    <color name="glow_blue_start">#665B8CFF</color>
+    <color name="glow_blue_center">#1E5B8CFF</color>
+    <color name="glow_blue_end">#005B8CFF</color>
+    <color name="glow_cyan_start">#7046E6FF</color>
+    <color name="glow_cyan_center">#2046E6FF</color>
+    <color name="glow_cyan_end">#0046E6FF</color>
+    <color name="orb_core_start">#F0FFFFFF</color>
+    <color name="orb_core_center">#90FFFFFF</color>
+    <color name="orb_core_end">#00FFFFFF</color>
+    <color name="orb_ring">#AAFFFFFF</color>
+</resources>

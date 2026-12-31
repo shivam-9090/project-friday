@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/talkRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="32dp">
+
+        <!-- the living orb: rings ripple outward, core breathes, colour = state -->
+        <FrameLayout
+            android:layout_width="240dp"
+            android:layout_height="240dp">
+
+            <View android:id="@+id/talkRing2"
+                android:layout_width="150dp" android:layout_height="150dp"
+                android:layout_gravity="center"
+                android:background="@drawable/orb_ring"
+                android:backgroundTint="@color/accent" />
+
+            <View android:id="@+id/talkRing1"
+                android:layout_width="150dp" android:layout_height="150dp"
+                android:layout_gravity="center"
+                android:background="@drawable/orb_ring"
+                android:backgroundTint="@color/accent" />
+
+            <View android:id="@+id/talkOrb"
+                android:layout_width="130dp" android:layout_height="130dp"
+                android:layout_gravity="center"
+                android:background="@drawable/orb_core"
+                android:backgroundTint="@color/accent" />
+        </FrameLayout>
+
+        <TextView android:id="@+id/talkState"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:text="listening"
+            android:textColor="@color/accent"
+            android:textSize="13sp"
+            android:letterSpacing="0.3" />
+
+        <TextView android:id="@+id/talkCaption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:minHeight="72dp"
+            android:text=""
+            android:textColor="@color/text"
+            android:textSize="19sp"
+            android:lineSpacingExtra="4dp" />
+
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="tap anywhere to dismiss"
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,23 @@
+{
+  "id": "comfyui",
+  "name": "ComfyUI local server",
+  "version": "1",
+  "control_method": "local_api",
+  "available": false,
+  "endpoint": "http://127.0.0.1:8188",
+  "capabilities": [{
+    "id": "comfy.workflow.submit",
+    "operation": "image.generate",
+    "description": "Submit a bounded API-format workflow and verify downloaded image outputs.",
+    "risk": "R2",
+    "modes": ["LOCAL"],
+    "requires_workspace": true,
+    "latency_cost": 8.0,
+    "compute_cost": 8.0,
+    "resources": {"cpu_cores": 1.0, "gpu_count": 1, "vram_mb": 8192, "disk_mb": 1024},
+    "retry_policy": {"max_attempts": 3, "initial_backoff_seconds": 0.5, "max_backoff_seconds": 2.0},
+    "reliability": 0.8,
+    "independently_verifiable": true
+  }],
+  "circuit_breaker": {"failure_threshold": 3, "recovery_timeout_seconds": 30}
+}

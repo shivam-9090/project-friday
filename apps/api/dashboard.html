@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#05070a">
+<title>FRIDAY // Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#05070a;--surface:#090d12;--surface-2:#0d131a;--panel:rgba(12,18,25,.78);
+  --line:rgba(179,221,255,.11);--line-hot:rgba(111,224,255,.32);
+  --text:#eef6fb;--soft:#a4b5c0;--muted:#60717c;--cyan:#70e5ff;--blue:#688cff;
+  --mint:#68f5c0;--amber:#ffc46a;--rose:#ff718d;--radius:22px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--void)}
+body{min-height:100vh;color:var(--text);background:
+ radial-gradient(circle at 72% 2%,rgba(60,124,165,.14),transparent 28rem),
+ radial-gradient(circle at 16% 100%,rgba(52,79,155,.1),transparent 34rem),
+ var(--void);font-family:"DM Sans",sans-serif;-webkit-font-smoothing:antialiased}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;background-image:
+ linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),
+ linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
+ background-size:48px 48px;mask-image:linear-gradient(to bottom,#000,transparent 80%)}
+button,input,textarea{font:inherit}
+button{color:inherit}
+.shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}
+.rail{position:sticky;top:0;height:100vh;padding:28px 20px;border-right:1px solid var(--line);
+ background:rgba(5,8,12,.76);backdrop-filter:blur(30px);display:flex;flex-direction:column;z-index:20}
+.brand{display:flex;align-items:center;gap:13px;padding:0 9px 30px}
+.brand-mark{width:35px;height:35px;position:relative;display:grid;place-items:center}
+.brand-mark:before,.brand-mark:after{content:"";position:absolute;border-radius:50%}
+.brand-mark:before{inset:2px;border:1px solid rgba(112,229,255,.44);box-shadow:0 0 22px rgba(112,229,255,.13)}
+.brand-mark:after{width:12px;height:12px;background:#d9f8ff;box-shadow:0 0 8px #fff,0 0 24px var(--cyan)}
+.brand-name{font:700 14px "Manrope";letter-spacing:.31em}
+.brand-edition{display:block;margin-top:3px;color:var(--muted);font:400 8px "Space Mono";letter-spacing:.18em}
+.rail-label{margin:10px 12px 9px;color:#465560;font:700 9px "Space Mono";letter-spacing:.18em;text-transform:uppercase}
+.nav{display:grid;gap:6px}
+.nav-item{width:100%;border:1px solid transparent;background:transparent;border-radius:13px;padding:12px 13px;
+ display:flex;align-items:center;gap:12px;color:#7f929f;cursor:pointer;text-align:left;transition:.2s ease}
+.nav-item svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55}
+.nav-item span{font:600 13px "Manrope"}
+.nav-item:hover{color:var(--text);background:rgba(255,255,255,.025)}
+.nav-item.active{color:var(--text);background:linear-gradient(90deg,rgba(112,229,255,.1),rgba(112,229,255,.025));
+ border-color:rgba(112,229,255,.14);box-shadow:inset 2px 0 var(--cyan)}
+.rail-foot{margin-top:auto;padding:16px 12px 5px;border-top:1px solid var(--line)}
+.rail-status{display:flex;align-items:center;gap:9px;font:500 11px "Space Mono";color:var(--soft)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px var(--mint);animation:blink 2s ease-in-out infinite}
+.rail-meta{margin-top:8px;color:#4d5d68;font:400 9px "Space Mono";line-height:1.7}
+.workspace{padding:28px 34px 44px;min-width:0}
+.topbar{height:62px;display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px}
+.eyebrow{color:var(--cyan);font:700 9px "Space Mono";letter-spacing:.22em;text-transform:uppercase;margin-bottom:8px}
+.topbar h1{font:600 26px "Manrope";letter-spacing:-.035em}
+.topbar p{color:var(--muted);font-size:12px;margin-top:4px}
+.top-right{display:flex;align-items:center;gap:12px}
+.clock{text-align:right}
+.clock strong{display:block;font:400 14px "Space Mono";letter-spacing:.05em}
+.clock span{color:var(--muted);font:400 9px "Space Mono";text-transform:uppercase}
+.system-pill{display:flex;align-items:center;gap:8px;height:38px;padding:0 13px;border-radius:999px;
+ background:rgba(104,245,192,.055);border:1px solid rgba(104,245,192,.14);color:#b9ffe3;font:600 10px "Space Mono";letter-spacing:.08em}
+.view-panel{display:none;animation:enter .34s ease both}.view-panel.active{display:block}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes blink{50%{opacity:.35}}
+@keyframes breathe{50%{transform:scale(1.035)}}
+@keyframes orbit{to{transform:rotate(360deg)}}
+@keyframes sweep{to{transform:translateX(220%)}}
+.card{position:relative;background:linear-gradient(145deg,rgba(16,23,31,.9),rgba(8,12,17,.82));
+ border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.card:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 42%,rgba(255,255,255,.025),transparent 58%);
+ transform:translateX(-220%);animation:sweep 12s ease-in-out infinite}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.card-kicker{font:700 9px "Space Mono";letter-spacing:.17em;text-transform:uppercase;color:#71838f}
+.card-index{color:#3d4a53;font:400 9px "Space Mono"}
+.overview-grid{display:grid;grid-template-columns:minmax(390px,1.35fr) minmax(300px,.9fr);gap:16px}
+.presence{min-height:402px;padding:26px 28px;display:grid;grid-template-columns:1fr 245px;align-items:center}
+.presence-copy{position:relative;z-index:2}
+.presence h2{font:500 clamp(32px,3.5vw,54px) "Manrope";line-height:1.01;letter-spacing:-.055em;max-width:430px}
+.presence h2 em{font-style:normal;color:var(--cyan)}
+.presence-copy>p{max-width:390px;margin-top:18px;color:#879aa6;line-height:1.65;font-size:13px}
+.signal-line{display:flex;align-items:center;gap:12px;margin-top:28px;color:#b5c8d3;font:500 10px "Space Mono";letter-spacing:.09em;text-transform:uppercase}
+.signal-line i{display:block;width:42px;height:1px;background:linear-gradient(90deg,var(--cyan),transparent)}
+.core{width:230px;height:230px;position:relative;display:grid;place-items:center;justify-self:end}
+.core-haze{position:absolute;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,rgba(105,223,255,.2),transparent 68%);filter:blur(18px);animation:breathe 3.6s ease-in-out infinite}
+.core-ring{position:absolute;border:1px solid rgba(112,229,255,.2);border-radius:50%;animation:orbit 18s linear infinite}
+.core-ring.r1{width:196px;height:196px;border-left-color:transparent;border-bottom-color:rgba(104,140,255,.35)}
+.core-ring.r2{width:155px;height:205px;transform:rotate(48deg);animation-direction:reverse;animation-duration:13s;border-right-color:transparent}
+.core-ring.r3{width:218px;height:112px;transform:rotate(-24deg);animation-duration:22s;border-top-color:rgba(255,255,255,.35)}
+.core-ball{width:116px;height:116px;border-radius:50%;position:relative;background:
+ radial-gradient(circle at 35% 28%,#fff 0 3%,#c6f8ff 8%,#72dcf8 25%,#28648c 54%,#09131e 78%);
+ box-shadow:inset -14px -18px 30px rgba(0,0,0,.6),0 0 18px rgba(112,229,255,.55),0 0 68px rgba(64,168,222,.28);animation:breathe 3s ease-in-out infinite}
+.core-ball:after{content:"";position:absolute;inset:28%;border-radius:50%;background:rgba(255,255,255,.5);filter:blur(10px)}
+.core-node{position:absolute;width:5px;height:5px;background:#dffbff;border-radius:50%;box-shadow:0 0 10px var(--cyan)}
+.core-node.n1{top:35px;left:22px}.core-node.n2{right:12px;bottom:58px}.core-node.n3{bottom:18px;left:68px}
+.side-stack{display:grid;gap:16px}
+.telemetry{padding:22px}
+.resource{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:12px;padding:13px 0;border-top:1px solid rgba(255,255,255,.055)}
+.resource:first-of-type{border-top:0}
+.dial{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--cyan) var(--value),rgba(255,255,255,.07) 0);position:relative}
+.dial:after{content:"";position:absolute;inset:4px;border-radius:50%;background:#0b1117}
+.dial svg{position:relative;z-index:1;width:15px;height:15px;stroke:#bfefff;fill:none;stroke-width:1.6}
+.resource b{font:600 12px "Manrope"}.resource small{display:block;color:var(--muted);font:400 9px "Space Mono";margin-top:3px}
+.resource-value{font:400 13px "Space Mono";color:#d9e8ef}
+.mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mini{padding:19px 20px;min-height:130px}
+.mini-value{font:500 31px "Manrope";letter-spacing:-.06em;margin-top:18px}
+.mini-foot{margin-top:5px;color:var(--muted);font:400 9px "Space Mono"}
+.lower-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:16px;margin-top:16px}
+.activity{padding:22px;min-height:250px}
+.wave{height:132px;display:flex;align-items:end;gap:9px;padding-top:18px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0 31px,rgba(255,255,255,.035) 32px)}
+.wave span{flex:1;min-width:5px;height:var(--h);border-radius:4px 4px 1px 1px;background:linear-gradient(to top,rgba(79,108,222,.18),var(--cyan));box-shadow:0 0 12px rgba(112,229,255,.09)}
+.wave-labels{display:flex;justify-content:space-between;margin-top:10px;color:#4e5e68;font:400 8px "Space Mono";text-transform:uppercase}
+.dispatch{padding:23px}
+.dispatch h3{font:600 19px "Manrope";letter-spacing:-.025em}
+.dispatch p{color:#768995;font-size:12px;line-height:1.55;margin:8px 0 18px}
+.input-wrap{display:flex;gap:9px}
+.input{width:100%;min-width:0;background:rgba(255,255,255,.027);border:1px solid rgba(255,255,255,.09);border-radius:13px;color:var(--text);padding:12px 14px;outline:none;transition:.2s}
+.input::placeholder{color:#4c5c67}.input:focus{border-color:var(--line-hot);box-shadow:0 0 0 3px rgba(112,229,255,.055)}
+textarea.input{resize:vertical;min-height:110px}
+.primary{border:0;background:#dff9ff;color:#071015;border-radius:13px;padding:0 17px;font:700 10px "Space Mono";letter-spacing:.07em;text-transform:uppercase;cursor:pointer;transition:.2s;white-space:nowrap}
+.primary:hover{background:#fff;box-shadow:0 0 25px rgba(112,229,255,.18);transform:translateY(-1px)}
+.primary:disabled{opacity:.5;cursor:wait}
+.panel-card{padding:24px}
+.panel-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}
+.panel-toolbar h2{font:600 20px "Manrope";letter-spacing:-.03em}
+.panel-toolbar p{font-size:11px;color:var(--muted);margin-top:4px}
+.search{display:flex;gap:9px;min-width:min(520px,50vw)}
+.memory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.memory{min-height:184px;padding:18px;display:flex;flex-direction:column;background:rgba(255,255,255,.018);border:1px solid rgba(255,255,255,.07);border-radius:16px}
+.memory-top,.memory-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tag{max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--cyan);font:700 8px "Space Mono";letter-spacing:.08em;text-transform:uppercase}
+.score{color:var(--mint);font:400 8px "Space Mono"}
+.memory-text{margin:17px 0;color:#c1ced5;line-height:1.55;font-size:12px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.memory-foot{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.05);color:#52626c;font:400 8px "Space Mono"}
+.danger{border:0;background:none;color:#97606c;font:700 8px "Space Mono";text-transform:uppercase;cursor:pointer}.danger:hover{color:var(--rose)}
+.table-wrap{overflow:auto;border:1px solid rgba(255,255,255,.065);border-radius:16px}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th{padding:13px 15px;background:rgba(255,255,255,.025);color:#5d6e79;text-align:left;font:700 8px "Space Mono";letter-spacing:.12em;text-transform:uppercase}
+td{padding:15px;border-top:1px solid rgba(255,255,255,.05);font-size:11px;color:#b9c8d0;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tr:hover td{background:rgba(255,255,255,.018)}
+.badge{display:inline-flex;padding:5px 8px;border-radius:999px;font:700 8px "Space Mono";letter-spacing:.06em;text-transform:uppercase}
+.pending{color:var(--soft);background:rgba(164,181,192,.08)}.running{color:var(--amber);background:rgba(255,196,106,.09)}
+.success{color:var(--mint);background:rgba(104,245,192,.08)}.failed{color:var(--rose);background:rgba(255,113,141,.08)}
+.empty{grid-column:1/-1;padding:56px 20px;text-align:center;color:#53636e;font:400 10px "Space Mono"}
+.modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(1,3,5,.76);backdrop-filter:blur(14px);z-index:100;padding:20px}
+.modal.open{display:grid}
+.modal-box{width:min(520px,100%);padding:24px;background:#0c1218;border:1px solid var(--line-hot);border-radius:22px;box-shadow:0 30px 100px rgba(0,0,0,.5)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.modal-head h3{font:600 18px "Manrope"}.close{border:0;background:none;color:#6d7e89;font-size:24px;cursor:pointer}
+.field{display:grid;gap:7px;margin-top:14px}.field label{color:#71828d;font:700 8px "Space Mono";letter-spacing:.12em;text-transform:uppercase}
+.modal-actions{display:flex;justify-content:flex-end;margin-top:20px}
+.toast{position:fixed;right:25px;bottom:25px;z-index:120;max-width:360px;padding:13px 16px;border-radius:13px;background:#dff9ff;color:#071015;
+ font:700 10px "Space Mono";box-shadow:0 18px 55px rgba(0,0,0,.42);transform:translateY(25px);opacity:0;pointer-events:none;transition:.25s}
+.toast.show{transform:none;opacity:1}
+@media(max-width:1180px){.overview-grid{grid-template-columns:1fr}.side-stack{grid-template-columns:1fr 1fr}.memory-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:800px){.shell{grid-template-columns:76px 1fr}.rail{padding:24px 10px}.brand{justify-content:center;padding-inline:0}.brand-copy,.nav-item span,.rail-label,.rail-foot{display:none}.nav-item{justify-content:center;padding:13px}.workspace{padding:23px 18px}.presence{grid-template-columns:1fr}.core{position:absolute;right:-30px;opacity:.34}.lower-grid,.side-stack{grid-template-columns:1fr}.panel-toolbar{align-items:flex-start;flex-direction:column}.search{min-width:100%;width:100%}.memory-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.topbar p,.clock{display:none}.presence{padding:22px;min-height:360px}.presence h2{font-size:34px}.mini-grid{grid-template-columns:1fr 1fr}.input-wrap{flex-direction:column}.primary{min-height:42px}.system-pill{padding:0 10px}.memory-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="rail">
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <div class="brand-copy"><div class="brand-name">FRIDAY</div><span class="brand-edition">LOCAL INTELLIGENCE</span></div>
+  </div>
+  <div class="rail-label">Command</div>
+  <nav class="nav">
+    <button class="nav-item active" data-view="overview" onclick="switchView('overview',this)">
+      <svg viewBox="0 0 24 24"><path d="M4 13V5a1 1 0 0 1 1-1h5v9H4Zm10-9h5a1 1 0 0 1 1 1v4h-6V4ZM4 17h6v3H5a1 1 0 0 1-1-1v-2Zm10-4h6v6a1 1 0 0 1-1 1h-5v-7Z"/></svg><span>Overview</span>
+    </button>
+    <button class="nav-item" data-view="memories" onclick="switchView('memories',this)">
+      <svg viewBox="0 0 24 24"><path d="M12 3 4 7l8 4 8-4-8-4ZM4 12l8 4 8-4M4 17l8 4 8-4"/></svg><span>Memory</span>
+    </button>
+    <button class="nav-item" data-view="jobs" onclick="switchView('jobs',this)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><span>Autonomy</span>
+    </button>
+    <button class="nav-item" data-view="blackbox" onclick="switchView('blackbox',this)">
+      <svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="9"/></svg><span>Black Box</span>
+    </button>
+    <button class="nav-item" data-view="logs" onclick="switchView('logs',this)">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg><span>Logs</span>
+    </button>
+  </nav>
+  <div class="rail-foot">
+    <div class="rail-status"><span class="live-dot"></span>CORE LINK ACTIVE</div>
+    <div class="rail-meta">PRIVATE NODE<br>LOCAL-FIRST / 01</div>
+  </div>
+</aside>
+
+<main class="workspace">
+<header class="topbar">
+  <div>
+    <div class="eyebrow" id="view-eyebrow">System intelligence</div>
+    <h1 id="view-title-main">Command overview</h1>
+    <p id="view-subtitle-main">A live view of Friday's cognition, resources and autonomous work.</p>
+  </div>
+  <div class="top-right">
+    <div class="clock"><strong id="clock-time">--:--:--</strong><span id="clock-date">local node</span></div>
+    <div class="system-pill"><span class="live-dot"></span><span id="health-label">CONNECTING</span></div>
+  </div>
+</header>
+
+<section id="panel-overview" class="view-panel active">
+  <div class="overview-grid">
+    <article class="card presence">
+      <div class="presence-copy">
+        <div class="eyebrow">Presence channel / active</div>
+        <h2>One mind.<br><em>Everywhere.</em></h2>
+        <p>Your private intelligence layer is awake—holding context, coordinating tools and learning only from verified work.</p>
+        <div class="signal-line"><i></i>Awaiting your next intent</div>
+      </div>
+      <div class="core" aria-hidden="true">
+        <div class="core-haze"></div><div class="core-ring r1"></div><div class="core-ring r2"></div><div class="core-ring r3"></div>
+        <div class="core-ball"></div><span class="core-node n1"></span><span class="core-node n2"></span><span class="core-node n3"></span>
+      </div>
+    </article>
+    <div class="side-stack">
+      <article class="card telemetry">
+        <div class="card-head"><span class="card-kicker">Host telemetry</span><span class="card-index">SYS / 01</span></div>
+        <div class="resource">
+          <div class="dial" id="cpu-dial" style="--value:0%"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg></div>
+          <div><b>Compute</b><small>CPU utilization</small></div><span class="resource-value" id="stat-cpu">--</span>
+        </div>
+        <div class="resource">
+          <div class="dial" id="ram-dial" style="--value:0%"><svg viewBox="0 0 24 24"><path d="M5 6h14v12H5zM8 9h8M8 13h5"/></svg></div>
+          <div><b>Memory</b><small>Host allocation</small></div><span class="resource-value" id="stat-ram">--</span>
+        </div>
+      </article>
+      <div class="mini-grid">
+        <article class="card mini"><div class="card-kicker">Memory fabric</div><div class="mini-value" id="stat-memories">--</div><div class="mini-foot">indexed vectors</div></article>
+        <article class="card mini"><div class="card-kicker">Autonomy</div><div class="mini-value" id="stat-jobs">--</div><div class="mini-foot">durable jobs</div></article>
+      </div>
+    </div>
+  </div>
+  <div class="lower-grid">
+    <article class="card activity">
+      <div class="card-head"><span class="card-kicker">Host activity</span><span class="card-index">LIVE SIGNAL</span></div>
+      <div class="wave" id="activity-wave"><span style="--h:32%"></span><span style="--h:46%"></span><span style="--h:41%"></span><span style="--h:64%"></span><span style="--h:49%"></span><span style="--h:78%"></span><span style="--h:70%"></span><span style="--h:92%"></span><span style="--h:58%"></span><span style="--h:73%"></span><span style="--h:88%"></span><span style="--h:67%"></span></div>
+      <div class="wave-labels"><span>Low</span><span>CPU / RAM pressure</span><span>High</span></div>
+    </article>
+    <article class="card dispatch">
+      <div class="card-kicker">Curiosity protocol</div><h3>Give Friday something worth learning.</h3>
+      <p>The research worker will investigate, synthesize and index the result into long-term memory.</p>
+      <div class="input-wrap"><input id="curiosity-topic" class="input" placeholder="A concept, library or question"><button class="primary" id="dispatch-btn" onclick="dispatchCuriosityJob()">Dispatch</button></div>
+    </article>
+  </div>
+</section>
+
+<section id="panel-memories" class="view-panel">
+  <article class="card panel-card">
+    <div class="panel-toolbar">
+      <div><div class="eyebrow">Semantic layer</div><h2>Memory fabric</h2><p>Inspect, search and deliberately add durable knowledge.</p></div>
+      <div class="search"><input id="memory-search-query" class="input" placeholder="Search by meaning…" onkeyup="handleMemorySearch(event)"><button class="primary" onclick="searchMemories()">Search</button><button class="primary" onclick="openNewMemoryModal()">Add</button><button class="primary" onclick="exportMemories()">Export</button></div>
+    </div>
+    <div id="memories-list-target" class="memory-grid"><div class="empty">QUERYING MEMORY FABRIC…</div></div>
+  </article>
+</section>
+
+<section id="panel-jobs" class="view-panel">
+  <article class="card panel-card">
+    <div class="panel-toolbar"><div><div class="eyebrow">Autonomous operations</div><h2>Job timeline</h2><p>Durable background work, outcomes and execution state.</p></div><button class="primary" onclick="loadJobs()">Refresh</button></div>
+    <div class="table-wrap"><table><thead><tr><th>Operation</th><th>State</th><th>Payload</th><th>Result</th><th>Created</th></tr></thead><tbody id="jobs-list-target"><tr><td colspan="5" class="empty">QUERYING JOB HISTORY…</td></tr></tbody></table></div>
+  </article>
+</section>
+
+<section id="panel-logs" class="view-panel">
+  <article class="card panel-card" style="display:flex; flex-direction:column; min-height:600px;">
+    <div class="panel-toolbar">
+      <div>
+        <div class="eyebrow">Real-Time Observer</div>
+        <h2>System Logs</h2>
+        <p>Observe uvicorn, database, brain, and orchestrator logs as they occur. Logs are saved to a session file in the <code>observer/</code> folder.</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="primary" onclick="clearLogConsole()">Clear Console</button>
+        <button class="primary" onclick="toggleLogAutoScroll()" id="log-autoscroll-btn">Auto-Scroll: ON</button>
+      </div>
+    </div>
+    <div id="log-console" style="flex:1; background:#05070a; border:1px solid var(--line); border-radius:12px; font-family:'Space Mono', monospace; font-size:11px; padding:16px; overflow-y:auto; height:500px; color:#a4b5c0; white-space:pre-wrap; word-break:break-all;"></div>
+  </article>
+</section>
+
+<!-- Black Box: per-turn causal trace (plan.exucation.md P0.6.1).
+     A failed turn must be diagnosable from here alone — no log file, no grep,
+     no guessing which of three processes wrote the line you need. -->
+<section id="panel-blackbox" class="view-panel">
+  <article class="card" style="display:flex;flex-direction:column;gap:16px">
+    <div class="panel-toolbar">
+      <div>
+        <div class="eyebrow">Causal debugging</div>
+        <h2>Black Box</h2>
+        <p>Every turn, every stage, and what actually broke.</p>
+      </div>
+      <div>
+        <label style="font-size:11px;color:#7d8f9c;margin-right:10px">
+          <input type="checkbox" id="bb-failed-only" onchange="loadTraces()"> failures only
+        </label>
+        <button class="primary" onclick="loadTraces()">Refresh</button>
+      </div>
+    </div>
+
+    <div id="bb-doctor" class="memory-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+
+    <div style="display:grid;grid-template-columns:minmax(280px,1fr) 1.6fr;gap:16px;align-items:start">
+      <div class="table-wrap" style="max-height:460px;overflow:auto">
+        <table>
+          <thead><tr><th>Turn</th><th>Outcome</th><th>ms</th></tr></thead>
+          <tbody id="bb-trace-list"><tr><td colspan="3" class="empty">LOADING TRACES…</td></tr></tbody>
+        </table>
+      </div>
+      <div id="bb-detail" style="background:#05070a;border:1px solid var(--line);border-radius:12px;padding:16px;min-height:300px">
+        <div class="empty">SELECT A TURN</div>
+      </div>
+    </div>
+  </article>
+</section>
+</main>
+</div>
+
+<div class="modal" id="memory-modal" onclick="if(event.target===this)closeNewMemoryModal()">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow">Manual memory</div><h3>Add verified knowledge</h3></div><button class="close" onclick="closeNewMemoryModal()" aria-label="Close">&times;</button></div>
+    <div class="field"><label>Context key</label><input id="new-mem-key" class="input" placeholder="project.preference"></div>
+    <div class="field"><label>Memory content</label><textarea id="new-mem-value" class="input" placeholder="Write one clear, durable fact…"></textarea></div>
+    <div class="modal-actions"><button class="primary" onclick="submitNewMemory()">Commit memory</button></div>
+  </div>
+</div>
+<div class="modal" id="edit-memory-modal" onclick="if(event.target===this)closeEditMemoryModal()">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow">Edit memory</div><h3>Update verified knowledge</h3></div><button class="close" onclick="closeEditMemoryModal()" aria-label="Close">&times;</button></div>
+    <input type="hidden" id="edit-mem-id">
+    <div class="field"><label>Context key</label><input id="edit-mem-key" class="input" placeholder="project.preference"></div>
+    <div class="field"><label>Memory content</label><textarea id="edit-mem-value" class="input" placeholder="Write one clear, durable fact…"></textarea></div>
+    <div class="modal-actions"><button class="primary" onclick="submitEditMemory()">Save changes</button></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+// Move a one-time ?token= value into browser storage and immediately remove it
+// from the address bar/history. All API calls use an Authorization header.
+const entryUrl = new URL(window.location.href);
+const entryToken = entryUrl.searchParams.get("token");
+if (entryToken) {
+    localStorage.setItem("friday_dashboard_token", entryToken);
+    entryUrl.searchParams.delete("token");
+    history.replaceState(null, "", entryUrl.pathname + entryUrl.search + entryUrl.hash);
+}
+function dashboardToken(){return localStorage.getItem("friday_dashboard_token") || ""}
+const originalFetch = window.fetch;
+window.fetch = function(url, options) {
+    options = options || {};
+    const headers = new Headers(options.headers || {});
+    const token = dashboardToken();
+    if (token && !headers.has("Authorization")) headers.set("Authorization", "Bearer " + token);
+    return originalFetch(url, {...options, headers: headers}).then(res => {
+        if (res.status === 401) {
+            const newToken = prompt("Authentication required. Please enter your Friday token:");
+            if (newToken) {
+                localStorage.setItem("friday_dashboard_token", newToken.trim());
+                window.location.reload();
+            }
+        }
+        return res;
+    });
+};
+const titles={
+ overview:["System intelligence","Command overview","A live view of Friday's cognition, resources and autonomous work."],
+ memories:["Long-term context","Memory fabric","Search and curate the knowledge Friday carries forward."],
+ jobs:["Autonomous work","Job timeline","Inspect durable operations, progress and outcomes."],
+ logs:["Real-time feedback","System logs","Inspect uvicorn, database, brain, and orchestrator logs."],
+ blackbox:["Causal debugging","Black Box","Every turn, every stage, and what actually broke."]
+};
+function switchView(name,source){
+ document.querySelectorAll(".view-panel").forEach(function(el){el.classList.remove("active")});
+ document.querySelectorAll(".nav-item").forEach(function(el){el.classList.remove("active")});
+ document.getElementById("panel-"+name).classList.add("active");
+ (source||document.querySelector('[data-view="'+name+'"]')).classList.add("active");
+ document.getElementById("view-eyebrow").textContent=titles[name][0];
+ document.getElementById("view-title-main").textContent=titles[name][1];
+ document.getElementById("view-subtitle-main").textContent=titles[name][2];
+ if(name==="memories")loadMemories();
+ if(name==="jobs")loadJobs();
+ if(name==="logs")initLogStream();
+ if(name==="blackbox")loadTraces();
+}
+
+// ── Black Box ──────────────────────────────────────────────────────────────
+// friday-black-boc.md §5. Deliberately shows the DETERMINISTIC verdict: the
+// viewer must stay useful when the model is exactly what is broken.
+const BB_STATUS_COLOR={ok:"#7fe0a8",error:"#ff8fa3",cancelled:"#ffd27f",unset:"#7d8f9c"};
+const BB_HEALTH_COLOR={HEALTHY:"#7fe0a8",DEGRADED:"#ffd27f",DOWN:"#ff8fa3",UNKNOWN:"#7d8f9c"};
+
+async function loadTraces(){
+ const failedOnly=document.getElementById("bb-failed-only").checked;
+ try{
+  const [doctor,traces]=await Promise.all([
+   fetch("/api/doctor").then(r=>r.json()),
+   fetch("/api/traces?limit=60&failed_only="+failedOnly).then(r=>r.json())
+  ]);
+  renderDoctor(doctor);
+  renderTraceList(traces.traces||[]);
+ }catch(e){
+  document.getElementById("bb-trace-list").innerHTML=
+   '<tr><td colspan="3" class="empty">TRACE API UNAVAILABLE</td></tr>';
+ }
+}
+
+function renderDoctor(d){
+ const t=d.turns||{};
+ const cards=(d.components||[]).map(function(c){
+  return '<article class="card mini"><div class="card-kicker">'+esc(c.name)+'</div>'+
+   '<div class="mini-value" style="color:'+(BB_HEALTH_COLOR[c.status]||"#7d8f9c")+';font-size:15px">'+
+   esc(c.status)+'</div><div class="mini-foot">'+esc(c.detail||"")+'</div></article>';
+ });
+ // Turn counts belong next to component health: every probe can be green
+ // while turns are failing, and reporting only the probes is a false claim
+ // of health.
+ cards.unshift('<article class="card mini"><div class="card-kicker">Last '+(t.total||0)+' turns</div>'+
+  '<div class="mini-value" style="font-size:15px">'+(t.successful||0)+' ok / '+
+  '<span style="color:#ff8fa3">'+(t.failed||0)+' failed</span></div>'+
+  '<div class="mini-foot">'+(t.p50_ms||0)+'ms median · p95 '+(t.p95_ms||0)+'ms</div></article>');
+ if(t.top_failure){
+  cards.push('<article class="card mini"><div class="card-kicker">Top failure</div>'+
+   '<div class="mini-value" style="color:#ff8fa3;font-size:15px">'+esc(t.top_failure)+'</div>'+
+   '<div class="mini-foot">'+esc(t.top_failure_description)+' · '+(t.top_failure_count||0)+'x · '+
+   esc(t.top_failure_component||"")+'</div></article>');
+ }
+ document.getElementById("bb-doctor").innerHTML=cards.join("");
+}
+
+function renderTraceList(traces){
+ const body=document.getElementById("bb-trace-list");
+ if(!traces.length){body.innerHTML='<tr><td colspan="3" class="empty">NO TURNS RECORDED</td></tr>';return}
+ body.innerHTML=traces.map(function(t){
+  const mark=t.failed?'<span style="color:#ff8fa3">&#9679;</span> ':'<span style="color:#7fe0a8">&#9679;</span> ';
+  const label=t.failed?esc(t.code):esc(t.outcome||"—");
+  return '<tr style="cursor:pointer" onclick="openTrace(\''+esc(t.trace_id)+'\')">'+
+   '<td style="font-family:\'Space Mono\',monospace;font-size:10px">'+mark+esc(t.trace_id.slice(0,14))+'</td>'+
+   '<td>'+label+'</td>'+
+   '<td>'+(t.duration_ms==null?"—":Math.round(t.duration_ms))+'</td></tr>';
+ }).join("");
+}
+
+async function openTrace(traceId){
+ const target=document.getElementById("bb-detail");
+ target.innerHTML='<div class="empty">LOADING…</div>';
+ try{
+  const data=await fetch("/api/traces/"+encodeURIComponent(traceId)).then(r=>r.json());
+  target.innerHTML=renderTrace(data);
+ }catch(e){
+  target.innerHTML='<div class="empty">COULD NOT LOAD TRACE</div>';
+ }
+}
+
+function renderTrace(data){
+ const d=data.diagnosis||{},sum=data.summary||{};
+ const rows=(sum.spans||[]).map(function(sp){
+  const colour=BB_STATUS_COLOR[sp.status]||"#7d8f9c";
+  const dur=sp.duration_ms==null?"—":Math.round(sp.duration_ms)+"ms";
+  const err=sp.error_code?' <span style="color:#ff8fa3">'+esc(sp.error_code)+'</span>':"";
+  const where=sp.function?'<span style="color:#5f7180">'+esc(sp.module.split(".").pop()+"."+sp.function+"()")+'</span>':"";
+  return '<tr><td style="color:'+colour+'">&#9679;</td>'+
+   '<td style="font-family:\'Space Mono\',monospace;font-size:11px">'+esc(sp.name)+err+'</td>'+
+   '<td style="text-align:right;font-family:\'Space Mono\',monospace;font-size:11px">'+dur+'</td>'+
+   '<td style="font-size:10px">'+where+'</td></tr>';
+ }).join("");
+
+ let verdict='<div style="color:#7fe0a8;font-weight:600">Completed normally</div>';
+ if(d.failed){
+  verdict='<div style="color:#ff8fa3;font-weight:600">'+esc(d.code)+' — '+esc(d.description)+'</div>'+
+   '<div style="margin-top:6px;font-size:12px">'+esc(data.explanation||"")+'</div>'+
+   '<div style="margin-top:8px;font-size:11px;color:#7d8f9c">'+
+    'Component: '+esc(d.responsible_component||"")+' &nbsp;·&nbsp; '+
+    'Confidence: '+Math.round((d.confidence||0)*100)+'%'+
+    (d.ambiguous?' &nbsp;·&nbsp; <span style="color:#ffd27f">uncertain — several things failed at once</span>':'')+
+   '</div>'+
+   (d.evidence&&d.evidence.length?
+     '<div style="margin-top:10px"><div class="card-kicker">Evidence</div>'+
+     '<ul style="margin:6px 0 0 16px;font-size:11px;color:#a4b5c0">'+
+     d.evidence.map(function(e){return "<li>"+esc(e)+"</li>"}).join("")+'</ul></div>':"");
+ }
+
+ return '<div class="card-kicker">'+esc(sum.trace_id||"")+' · '+Math.round(sum.total_ms||0)+'ms · outcome '+esc(d.outcome||"—")+'</div>'+
+  '<div style="margin:12px 0 16px">'+verdict+'</div>'+
+  '<table style="width:100%"><tbody>'+rows+'</tbody></table>';
+}
+function esc(value){const d=document.createElement("div");d.textContent=value==null?"":String(value);return d.innerHTML}
+function notify(message,error){
+ const t=document.getElementById("toast");t.textContent=message;t.style.background=error?"#ffccd5":"#dff9ff";
+ t.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(function(){t.classList.remove("show")},2800);
+}
+function updateClock(){
+ const now=new Date();document.getElementById("clock-time").textContent=now.toLocaleTimeString([], {hour12:false});
+ document.getElementById("clock-date").textContent=now.toLocaleDateString([], {weekday:"short",day:"2-digit",month:"short"});
+}
+async function fetchStats(){
+ try{
+  const res=await fetch("/api/dashboard/status");if(!res.ok)throw new Error("status unavailable");const data=await res.json();
+  const cpu=Math.round(Number(data.cpu)||0),ram=Math.round(Number(data.ram)||0);
+  document.getElementById("stat-memories").textContent=data.memories_count;
+  document.getElementById("stat-jobs").textContent=data.jobs_count;
+  document.getElementById("stat-cpu").textContent=cpu+"%";document.getElementById("stat-ram").textContent=ram+"%";
+  document.getElementById("cpu-dial").style.setProperty("--value",cpu+"%");
+  document.getElementById("ram-dial").style.setProperty("--value",ram+"%");
+  const healthy=data.status==="healthy";
+  document.getElementById("health-label").textContent=healthy?"ONLINE":"DEGRADED";
+  const healthDot=document.querySelector(".system-pill .live-dot");
+  healthDot.style.background=healthy?"var(--mint)":"var(--amber)";
+  healthDot.style.boxShadow="0 0 12px "+(healthy?"var(--mint)":"var(--amber)");
+  const signal=Math.max(8,Math.min(100,Math.round((cpu+ram)/2)));
+  document.querySelectorAll("#activity-wave span").forEach(function(bar,index){
+   const variation=((index*17+cpu)%23)-11;
+   bar.style.setProperty("--h",Math.max(6,Math.min(100,signal+variation))+"%");
+  });
+ }catch(e){
+  document.getElementById("health-label").textContent="OFFLINE";
+  const healthDot=document.querySelector(".system-pill .live-dot");
+  healthDot.style.background="var(--rose)";healthDot.style.boxShadow="0 0 12px var(--rose)";
+ }
+}
+async function loadJobs(){
+ const target=document.getElementById("jobs-list-target");
+ try{
+  const res=await fetch("/api/dashboard/jobs");if(!res.ok)throw new Error();const jobs=await res.json();target.innerHTML="";
+  if(!jobs.length){target.innerHTML='<tr><td colspan="5" class="empty">NO AUTONOMOUS OPERATIONS YET</td></tr>';return}
+  jobs.forEach(function(j){
+   const status=String(j.status||"pending").toLowerCase();
+   const tr=document.createElement("tr");
+   tr.innerHTML="<td><strong>"+esc(j.name)+"</strong></td><td><span class='badge "+esc(status)+"'>"+esc(status)+"</span></td><td title='"+esc(JSON.stringify(j.payload||{}))+"'>"+esc(JSON.stringify(j.payload||{}))+"</td><td title='"+esc(j.result||"-")+"'>"+esc(j.result||"-")+"</td><td>"+esc(j.created_at?new Date(j.created_at).toLocaleString():"-")+"</td>";
+   target.appendChild(tr);
+  });
+ }catch(e){target.innerHTML='<tr><td colspan="5" class="empty">JOB SERVICE UNAVAILABLE</td></tr>'}
+}
+async function dispatchCuriosityJob(){
+ const input=document.getElementById("curiosity-topic"),btn=document.getElementById("dispatch-btn"),topic=input.value.trim();if(!topic)return;
+ btn.disabled=true;btn.textContent="Sending…";
+ try{
+  const res=await fetch("/api/dashboard/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic:topic})});
+  if(!res.ok)throw new Error();const data=await res.json();input.value="";notify("Research dispatched · "+String(data.job_id).slice(0,8));fetchStats();
+ }catch(e){notify("Could not dispatch research",true)}finally{btn.disabled=false;btn.textContent="Dispatch"}
+}
+async function loadMemories(q){
+ const target=document.getElementById("memories-list-target");
+ try{
+  const url=q?"/api/dashboard/memories?q="+encodeURIComponent(q):"/api/dashboard/memories";
+  const res=await fetch(url);if(!res.ok)throw new Error();const memories=await res.json();target.innerHTML="";
+  if(!memories.length){target.innerHTML='<div class="empty">NO MATCHING MEMORY FOUND</div>';return}
+  memories.forEach(function(m){
+    const card=document.createElement("article");card.className="memory";
+    const score=q?'<span class="score">'+(Number(m.score)*100).toFixed(1)+'% MATCH</span>':"";
+    const statusBg = m.status === 'active' ? 'rgba(46,125,50,0.2)' : 'rgba(239,108,0,0.2)';
+    const statusFg = m.status === 'active' ? '#81c784' : '#ffb74d';
+    const statusBorder = m.status === 'active' ? 'rgba(76,175,80,0.4)' : 'rgba(255,152,0,0.4)';
+    const statusBadge = '<span style="margin-left:8px;font-size:10px;padding:2px 6px;border-radius:4px;text-transform:uppercase;font-weight:bold;background:'+statusBg+';color:'+statusFg+';border:1px solid '+statusBorder+';">'+(m.status === 'active' ? 'Active' : 'Candidate')+'</span>';
+    
+    const approveBtn = m.status === 'candidate' ? '<button class="primary" style="padding:4px 8px;font-size:12px;background:#2e7d32;border-color:#388e3c;" onclick="approveMemory(\''+esc(m.id)+'\',\''+esc(m.key).replace(/\'/g,"\\'")+'\',\''+esc(m.value).replace(/\'/g,"\\'")+'\')">Approve</button>' : '';
+    
+    card.innerHTML='<div class="memory-top"><span class="tag" title="'+esc(m.key)+'">'+esc(m.key)+'</span>'+statusBadge+score+'</div><div class="memory-text">'+esc(m.value)+'</div><div class="memory-foot"><span>'+esc(new Date(m.created_at).toLocaleDateString())+'</span><div style="display:flex;gap:4px;">'+approveBtn+'<button class="primary" style="padding:4px 8px;font-size:12px;" onclick="openEditMemoryModal(\''+esc(m.id)+'\',\''+esc(m.key).replace(/\'/g,"\\'")+'\',\''+esc(m.value).replace(/\'/g,"\\'")+'\')">Edit</button><button class="danger" style="padding:4px 8px;font-size:12px;" onclick="deleteMemory(\''+esc(m.id)+'\')">Forget</button></div></div>';
+    target.appendChild(card);
+   });
+ }catch(e){target.innerHTML='<div class="empty">MEMORY SERVICE UNAVAILABLE</div>'}
+}
+function handleMemorySearch(e){if(e.key==="Enter")searchMemories()}
+function searchMemories(){loadMemories(document.getElementById("memory-search-query").value.trim())}
+async function deleteMemory(id){
+ if(!confirm("Permanently forget this memory?"))return;
+ try{const r=await fetch("/api/dashboard/memories/"+encodeURIComponent(id),{method:"DELETE"});if(!r.ok)throw new Error();notify("Memory removed");searchMemories();fetchStats()}catch(e){notify("Could not remove memory",true)}
+}
+function openNewMemoryModal(){document.getElementById("memory-modal").classList.add("open");setTimeout(function(){document.getElementById("new-mem-key").focus()},50)}
+function closeNewMemoryModal(){document.getElementById("memory-modal").classList.remove("open")}
+async function submitNewMemory(){
+ const k=document.getElementById("new-mem-key"),v=document.getElementById("new-mem-value"),key=k.value.trim(),value=v.value.trim();if(!key||!value){notify("Add both a key and memory",true);return}
+ try{
+  const r=await fetch("/api/dashboard/memories",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:key,value:value})});if(!r.ok)throw new Error();
+  k.value="";v.value="";closeNewMemoryModal();notify("Memory committed");loadMemories();fetchStats();
+ }catch(e){notify("Could not save memory",true)}
+}
+async function exportMemories() {
+    try {
+        const response = await fetch("/api/dashboard/memories/export");
+        if (!response.ok) throw new Error();
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement("a");
+        link.href = url; link.download = "friday_memories_export.json"; link.click();
+        URL.revokeObjectURL(url);
+    } catch(e) { notify("Could not export memories", true); }
+}
+function openEditMemoryModal(id, key, value) {
+    document.getElementById("edit-mem-id").value = id;
+    document.getElementById("edit-mem-key").value = key;
+    document.getElementById("edit-mem-value").value = value;
+    document.getElementById("edit-memory-modal").classList.add("open");
+    setTimeout(function(){document.getElementById("edit-mem-key").focus()}, 50);
+}
+function closeEditMemoryModal() {
+    document.getElementById("edit-memory-modal").classList.remove("open");
+}
+async function submitEditMemory() {
+    const id = document.getElementById("edit-mem-id").value;
+    const k = document.getElementById("edit-mem-key");
+    const v = document.getElementById("edit-mem-value");
+    const key = k.value.trim();
+    const value = v.value.trim();
+    if (!key || !value) {
+        notify("Add both a key and memory content", true);
+        return;
+    }
+    try {
+        const r = await fetch("/api/dashboard/memories/" + encodeURIComponent(id), {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({key: key, value: value})
+        });
+        if (!r.ok) throw new Error();
+        closeEditMemoryModal();
+        notify("Memory updated");
+        searchMemories();
+        fetchStats();
+    } catch(e) {
+        notify("Could not update memory", true);
+    }
+}
+async function approveMemory(id, key, value) {
+    try {
+        const r = await fetch("/api/dashboard/memories/" + encodeURIComponent(id), {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({key: key, value: value, status: "active", approved: true})
+        });
+        if (!r.ok) throw new Error();
+        notify("Memory approved");
+        searchMemories();
+        fetchStats();
+    } catch(e) {
+        notify("Could not approve memory", true);
+    }
+}
+let logAbortController = null;
+let logAutoScroll = true;
+
+function appendLogLine(text) {
+    const consoleEl = document.getElementById("log-console");
+    const p = document.createElement("div");
+    p.style.marginBottom = "4px"; p.style.lineHeight = "1.4";
+    if (text.includes(" - ERROR - ") || text.includes(" - CRITICAL - ")) p.style.color = "var(--rose)";
+    else if (text.includes(" - WARNING - ")) p.style.color = "var(--amber)";
+    else if (text.includes(" - INFO - ")) p.style.color = "var(--text)";
+    else if (text.includes(" - DEBUG - ")) p.style.color = "var(--muted)";
+    p.textContent = text; consoleEl.appendChild(p);
+    while (consoleEl.children.length > 2000) consoleEl.removeChild(consoleEl.firstChild);
+    if (logAutoScroll) consoleEl.scrollTop = consoleEl.scrollHeight;
+}
+
+async function initLogStream() {
+    if (logAbortController) logAbortController.abort();
+    logAbortController = new AbortController();
+    try {
+        const response = await fetch("/api/dashboard/logs/stream", {signal:logAbortController.signal});
+        if (!response.ok || !response.body) throw new Error("log stream unavailable");
+        const reader=response.body.getReader(), decoder=new TextDecoder();
+        let buffer="";
+        while (true) {
+            const chunk=await reader.read(); if (chunk.done) break;
+            buffer += decoder.decode(chunk.value,{stream:true}).replace(/\r\n/g,"\n");
+            let boundary;
+            while ((boundary=buffer.indexOf("\n\n"))>=0) {
+                const block=buffer.slice(0,boundary); buffer=buffer.slice(boundary+2);
+                const text=block.split("\n").filter(line=>line.startsWith("data: ")).map(line=>line.slice(6)).join("\n");
+                if (text) appendLogLine(text);
+            }
+        }
+    } catch(e) {
+        if (e.name !== "AbortError") appendLogLine("Log stream disconnected. Reopen Logs to retry.");
+    }
+}
+function clearLogConsole() {
+    document.getElementById("log-console").innerHTML = "";
+}
+
+function toggleLogAutoScroll() {
+    logAutoScroll = !logAutoScroll;
+    const btn = document.getElementById("log-autoscroll-btn");
+    btn.textContent = `Auto-Scroll: ${logAutoScroll ? 'ON' : 'OFF'}`;
+}
+
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeNewMemoryModal();closeEditMemoryModal();}});
+document.getElementById("curiosity-topic").addEventListener("keydown",function(e){if(e.key==="Enter")dispatchCuriosityJob()});
+updateClock();setInterval(updateClock,1000);fetchStats();setInterval(fetchStats,5000);
+</script>
+</body>
+</html>

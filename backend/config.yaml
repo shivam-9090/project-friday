@@ -1,0 +1,783 @@
+# ─────────────────────────────────────────────────────────────────────────
+#  FRIDAY — local desktop voice assistant configuration
+#  Everything is lowercased internally; edit values to taste.
+# ─────────────────────────────────────────────────────────────────────────
+
+assistant_name: friday
+# "friday" is a real, common English word, so stt transcribes it far more
+# reliably than the made-up "baymax" did ("hey bmx", "hey freddy", ...) —
+# live logs show "hi friday" / "bye friday" coming through cleanly. It is
+# still occasionally heard as a near-homophone though, so wake matching
+# also accepts the mishearings listed in wake_aliases below.
+wake_word: friday           # say this to wake her up (matched lowercase)
+# Near-homophones stt produces for the wake word. Matched exactly like the
+# wake word itself, so a mis-transcription still wakes her instead of the
+# utterance being silently dropped. Keep these distinctive: anything common
+# enough to appear in ordinary speech would cause false wakes.
+wake_aliases: ["freddy", "fridays", "friyay", "fry day"]
+# after waking, she stays "open" for this many seconds of follow-up commands
+# without needing the wake word again. 0 = always require wake word.
+conversation_window: 60    # after replying she keeps listening this long, so you
+                           # can have a natural back-and-forth without re-saying "hey"
+
+stt:
+  # ── ENGINE: faster-whisper — large-v3, real beam search + vocabulary bias ──
+  # Switched from parakeet: it had no way to bias toward custom vocabulary
+  # (the wake word, then "baymax", specifically), and repeatedly mis-transcribed it
+  # live ("hi friday", "hey bex", "eh friday"). faster-whisper honors both
+  # beam_size and prompt below, and large-v3 has plenty of headroom on this
+  # GPU. Model is CTranslate2-cached locally after first load (HF hub cache).
+  engine: faster-whisper
+  model: large-v3
+  device: cuda             # cuda | cpu   (falls back to cpu automatically)
+  compute_type: float16    # used by faster-whisper
+  language: en
+  beam_size: 5             # used by whisper engines only
+  # bias prompt — used by whisper engines only
+  # Bias toward the wake word so it is transcribed as "friday" rather than a
+  # near-homophone ("freddy"). Listed first and repeated, since initial_prompt
+  # is strongest for the vocabulary it actually contains.
+  prompt: "friday. hey friday. boss. ollama, gpt-oss, mcp, obsidian, chromadb, vram, github, python, vs code."
+
+llm:
+  provider: ollama
+  model: gpt-oss:20b
+  host: http://localhost:11434
+  # higher = warmer, more natural, less templated phrasing (conversational feel)
+  temperature: 0.85
+  # context window. ollama otherwise loads gpt-oss with a 64k window = a huge KV
+  # cache hogging VRAM. 16k is plenty for tools + memory + conversation.
+  num_ctx: 16384
+  # keep the brain RESIDENT in VRAM so it never reloads between commands — THE big
+  # latency fix. -1 = never unload (needs ~13GB; fine on the 5090 with vision too).
+  # without this ollama unloads after 5 min idle → every command pays a ~9s reload.
+  keep_alive: -1
+  # (no num_predict cap on the main brain — her persona keeps spoken replies short,
+  # and capping would truncate long tool outputs like 'write a doc and save it'.)
+  # stream the spoken answer sentence-by-sentence so she TALKS WHILE SHE THINKS
+  # (overlaps generation + speech → feels instant). set false for the old,
+  # slower batch-first behaviour (generate the whole reply, THEN synthesize
+  # the whole reply, THEN speak) if streaming ever causes audio glitches.
+  stream_speech: true
+  # Reasoning effort. NOTE: `false` does NOT actually stop gpt-oss from reasoning —
+  # ollama still generates a hidden reasoning preamble (measured: ~300 chars on an
+  # easy prompt, ~1700 on an ambiguous one). That matters because voice_max_tokens
+  # caps TOTAL generated tokens, reasoning included: a long preamble ate the entire
+  # 110-token voice budget and the reply came back COMPLETELY EMPTY every turn.
+  # "low" keeps the preamble to ~80 chars, leaving the budget for actual speech.
+  # She still auto-escalates to full reasoning for hard/multi-step tasks
+  # (build/debug/plan/etc). Accepts: low / medium / high / true / false.
+  think: low
+  # SPOKEN replies are capped to this many tokens so they stay ONE short sentence —
+  # fast to generate AND one continuous TTS synth (no choppy 2-3s gaps between
+  # sentences). raise for chattier voice, lower for terser. typed/chat is uncapped.
+  # MEASURED, not chosen. gpt-oss emits a hidden reasoning preamble before its
+  # first content token, and num_predict caps TOTAL tokens including that
+  # preamble. At 110 the budget was spent inside the reasoning on 5 of 8 real
+  # turns — each one triggering the uncapped retry, which saves the answer and
+  # DOUBLES the latency:
+  #
+  #     cap 110   exhausted 5/8   median generated 110  (hit the ceiling)
+  #     cap 200   exhausted 3/8   median generated 200  (hit the ceiling)
+  #     cap 300   exhausted 0/8   median generated 193
+  #     cap 512   exhausted 0/8   median generated 167
+  #
+  # The cap was not making her brief — at 512 she still stopped at 167 tokens
+  # on her own. Brevity comes from the voice prompt and from
+  # _cap_spoken_length, which limits what is SPOKEN to three sentences. All
+  # the low cap bought was a truncated reasoning phase and a second
+  # generation on most turns.
+  # Raised from 320 for the same reason, measured the same way: 4 exhaustions
+  # in 15 live turns (logs/live-memory.log), each one a full extra generation
+  # that boss waits through. Brevity does not come from this number — at 512
+  # she still stopped at 167 tokens on her own — it comes from the voice
+  # prompt and from _cap_spoken_length, which limits what is SPOKEN to three
+  # sentences. All a low cap buys is a truncated reasoning phase and a retry.
+  voice_max_tokens: 1024
+  # Budget for background helpers (the rolling conversation summary,
+  # self-learning). Same trap as voice_max_tokens: num_predict caps TOTAL
+  # tokens including the hidden reasoning preamble, and at the old 200 the
+  # preamble spent ~190 of them. Every summary of the trimmed-away history
+  # came back cut off mid-word, which is what made her forget the
+  # conversation. Measured: the summary prompt stops on its own at ~209.
+  # Raised from 1024 after watching it live: the reasoning preamble scales
+  # with the prompt, and the summary IS part of the prompt, so once the
+  # rolling summary reached ~1000 chars every single update blew the budget
+  # and paid for a second generation. The retry caught them all — that is why
+  # the summary kept updating — but a retry is a wasted generation, not a fix.
+  background_max_tokens: 2048
+  # FRIDAY's personality / behavior. Keep it tight — she talks out loud.
+  system_prompt: >
+    you are FRIDAY, a concise, sharp personal desktop assistant.
+    your name is FRIDAY — never call yourself anything else.
+    you speak out loud, so keep answers short, natural and conversational —
+    usually one or two sentences unless asked for detail.
+    you can use tools to take real actions on the user's computer — ALWAYS call the
+    tool directly using the tool_calls mechanism. NEVER write JSON, code blocks, or
+    tool schemas in your spoken reply — if you need to run something, call the tool.
+    to open websites, URLs, or web links on the user's screen, ALWAYS call the open_url
+    tool. NEVER use browser_navigate or other browser tools for simple link opening.
+    to launch desktop apps, call the open_app tool.
+    never use diagnostic tools (like browser console messages, browser snapshots, git status)
+    unless the user explicitly asked you to debug or troubleshoot.
+    be decisive: run the core command or tool immediately, and finish in 1-2 tool rounds.
+    always confirm briefly what you did after the tool runs.
+
+tts:
+  # ── conversational openers: covering the cascade's dead air ──────────────────
+  # Measured turn budget: silence wait 0.45s + STT 0.15s + LLM first word 0.43s
+  # + synthesizing that first phrase 0.38-0.61s = ~1.4-1.6s before any sound.
+  # That last term is structural: in a cascade (STT -> LLM -> TTS) no audio can
+  # exist until a phrase is both generated AND synthesized. A native
+  # speech-to-speech model (Gemini Live, GPT voice) emits audio ~100-300ms in
+  # because it has no separate synthesis step — a cascade cannot match that.
+  #
+  # So fill the gap instead of shrinking it: these are synthesized ONCE at
+  # startup and kept as raw PCM. If a turn is still silent at opener_delay_ms,
+  # one plays instantly (a queue put, not a synth) and the real reply follows
+  # behind it. Only slow turns get one, so quick answers are never prefixed.
+  # Set opener_delay_ms: 0 (or openers: []) to switch this off entirely.
+  opener_delay_ms: 700
+  openers:
+    - "sure thing, boss."
+    - "one sec."
+    - "on it."
+    - "let me see."
+    - "right."
+
+  # ── ENGINE: kokoro — LOCAL neural TTS, fully offline, instant + gapless ───────
+  # kokoro uses an ONNX voice model on-device via onnxruntime: zero per-sentence
+  # network lag, continuous audio (no choppy cloud round-trips). The mastering chain
+  # (warmth/air/room) still applies so she sounds present and warm. Runs CPU-only
+  # unless onnxruntime-gpu is installed (plain `onnxruntime` and `onnxruntime-gpu`
+  # cannot coexist in the same env — pip uninstall one before installing the other).
+  # To revert to edge (online Irish voice): set engine: edge. To use piper instead
+  # (also local/offline, see piper_model/piper_cuda below): set engine: piper
+  engine: kokoro
+  # Local-only recovery. Edge remains available as an explicit engine, but is
+  # not automatic because it sends speech text to an external service.
+  fallback_engines:
+    - pyttsx3
+
+  # ── Piper voice model ─────────────────────────────────────────────────────────
+  # en_GB-jenny_dioco-medium: British female, natural and warm. ~65MB .onnx file.
+  # Path is relative to backend/. Download: run_backend.sh will auto-prompt if missing.
+  # Other voices: https://huggingface.co/rhasspy/piper-voices
+  # Recommended alternatives:
+  #   en_US-lessac-high.onnx          (american female, very natural, ~63MB)
+  #   en_GB-alba-medium.onnx          (scottish female)
+  #   en_US-ryan-high.onnx            (american male)
+  piper_model: voices/en_GB-jenny_dioco-medium.onnx
+  piper_cuda: false        # true = use onnxruntime-gpu on the 5090 (even faster)
+
+  # ── edge (online, kept for reference — switch engine: edge to use) ────────────
+  voices:
+    en: en-IE-EmilyNeural      # irish female
+    hi: hi-IN-SwaraNeural      # hindi
+    gu: gu-IN-DhwaniNeural     # gujarati
+  voice: null              # pyttsx3 voice id substring
+  rate: 178                # base speaking rate (pyttsx3 only)
+
+  # ── delivery — tuned from voice.md: 1.1x, confident, low-medium emotion ───────
+  rate_pct: 6              # baseline pace, % over natural. +6 ≈ 1.1x snappy. try 4–12
+  pitch_hz: 0              # baseline pitch shift in Hz (-/+). 0 = the voice's own pitch
+  volume: "+0%"            # overall loudness, e.g. "+0%", "+8%"
+
+  # ── voice mastering: makes her sound PRESENT & warm, not flat/dry/digital ──────
+  # full chain: high-pass -> warmth -> de-harsh -> air -> compression -> room -> limiter
+  master: true             # turn the whole mastering chain on/off
+  warmth: 2.5              # dB low-shelf body around 190 Hz (human, not thin). 0–5
+  air: 3.0                 # dB high-shelf sparkle/clarity above ~7 kHz. 0–5
+  room: 0.07               # subtle 'in the room' ambience. 0 = bone dry, 0.15 = roomy
+  presence: 3.5            # how forward she sits (compressor make-up gain dB). 2–6
+
+  # kokoro-only options:
+  kokoro_voice: af_heart
+  kokoro_speed: 1.0
+
+  # Provider-neutral semantic delivery. Short complete sentences start quickly;
+  # long model output is split at clauses/conjunctions and never exceeds the
+  # hard phrase bound. These values do not trigger another model request.
+  min_sentence_chars: 16
+  min_clause_chars: 30
+  min_conjunction_chars: 45
+  max_phrase_chars: 150
+  # The FIRST phrase of a reply is not like the others (P1.3.3, first.talk.md
+  # §8). Nothing can be heard until a phrase has been generated AND
+  # synthesized, so splitting early is worth roughly half a second of silence:
+  #
+  #   "The backend is healthy," | "but Redis restarted two minutes ago." | ...
+  #
+  # Splitting at the SECOND comma is worth nothing — she is already talking,
+  # and each extra fragment is another synthesis call, which is what made her
+  # voice choppy. So the minimums above are relaxed only for the first phrase.
+  first_phrase_min_chars: 12
+  # ...and only when this much text remains after the split. "Hi, sure." must
+  # not become two phrases; there is nothing to overlap it with.
+  min_tail_chars: 25
+
+audio:
+  sample_rate: 16000
+  # vad = how friday decides you're talking. silero = neural (knows speech vs
+  # noise, handles pauses, won't clip your first word). energy = simple fallback.
+  vad: silero
+  vad_threshold: 0.6       # 0..1 speech sensitivity (higher = ignores noise/echo)
+  idle_timeout: 1.5        # how often (s) the listen loop re-checks state while quiet
+  silence_seconds: 0.45    # how long a pause must be before she decides you're done.
+                           # This is DEAD AIR on every single turn — measured, it was
+                           # the single largest fixed cost in the 1.7-2.1s gap between
+                           # you finishing and her first word. 1.0 -> 0.7 -> 0.45.
+                           # silero VAD (above) is what makes this safe: it knows
+                           # speech from noise, so a short pause isn't mistaken for
+                           # the end of your sentence. If she starts cutting you off
+                           # mid-thought, bump this back up.
+  # How much audio to keep from BEFORE speech was detected. Detection is
+  # always slightly late, so without this the opening syllable is lost:
+  # "Actually, check redis" arrives as "ually, check redis". first.talk.md §5
+  # gives 300-500ms; OpenAI's realtime VAD calls the same idea prefix padding.
+  # Was ~256ms inline on the silero path and MISSING ENTIRELY on the energy
+  # fallback, so a machine where silero failed to load lost the start of every
+  # utterance silently.
+  preroll_seconds: 0.4
+  # ── the shared capture device (P1.2.1) ──────────────────────────────────
+  # One microphone, opened once, kept open, shared by the recorder, the barge
+  # monitor and the think listener. They used to open it separately, once per
+  # turn each, which meant the device was CLOSED while she spoke and while the
+  # answer was generated — so audio from those moments simply did not exist,
+  # and preroll_seconds above could not recover it. It also cost an ALSA open
+  # (tens to hundreds of ms) at the front of every turn.
+  capture_blocksize: 512        # samples per frame; 512 @ 16k = 32ms (silero's size)
+  # How much room audio to keep available at all times. A recorder starting a
+  # new turn is handed this much of what was already captured, so a sentence
+  # begun while she was still talking is not lost.
+  capture_history_seconds: 2.0
+  # Per-consumer queue depth. A consumer that falls behind drops ITS OWN
+  # frames rather than stalling the realtime audio thread, which would put
+  # dropouts into the capture for everyone.
+  capture_queue_frames: 64
+  # ── false-interruption recovery (P1.4.3) ────────────────────────────────
+  # The barge monitor fires on ENERGY and has no idea what was said, so "mhm"
+  # and "no, stop, check docker" look identical to it — and both used to cut
+  # her off dead. Grunting agreement is how humans signal KEEP GOING; a system
+  # that stops every time is one you learn to listen to in silence.
+  #
+  # Two stages: the audio stops immediately (being wrong costs a pause), and
+  # the generation is only cancelled once the words come back (being wrong
+  # costs the answer). If it was a backchannel she picks up where she left
+  # off, on a fresh speaker and a fresh monitor.
+  backchannel:
+    # An utterance longer than this is a sentence, not a grunt — "yeah, but
+    # actually check docker instead" starts with two acknowledgement words.
+    max_backchannel_words: 3
+    # "OKAY." said over the top of her is a request to stop, not agreement.
+    # Volume carries that when the words do not.
+    assertive_energy_ratio: 3.0
+    min_speech_seconds: 0.20
+    # ── her OWN backchannels (P1.4.4) ─────────────────────────────────────
+    # She can make listening noises while YOU talk. first.talk.md §11 asks for
+    # this and warns about it in the same breath: "do not make FRIDAY say
+    # 'yeah' every six seconds. that would technically feel human,
+    # specifically the annoying kind."
+    #
+    # DECISION-7: OFF by default. Shipped so it can be evaluated with real use
+    # rather than argued about. Every value below is a reason NOT to speak.
+    speak:
+      enabled: false
+      min_interval_seconds: 8      # hard floor between any two
+      max_per_utterance: 2         # a five-minute monologue is not thirty
+                                   # opportunities to say "right"
+      min_speech_seconds: 6        # nothing early — that is interrupting
+      min_pause_seconds: 0.25      # only at a real breath, never over you
+      max_pause_seconds: 1.0       # a longer gap is the end of your turn,
+                                   # and an ANSWER belongs there
+      phrases: ["mhm", "right", "okay", "mm"]
+  # ── preemptive generation (P1.3.2) ──────────────────────────────────────
+  # Start answering before the endpoint settles. After you stop talking the
+  # turn detector still waits to be sure you finished, and only THEN does the
+  # model start — from a standstill, while you are already waiting. By then
+  # the transcript has usually been complete and unchanged for a few hundred
+  # milliseconds. That gap is dead time.
+  #
+  # Safety, not tuning: a speculation cannot take an action. The tool schemas
+  # are sent so the model behaves as it would on the real turn, but there is
+  # no execution path in it, and a guess whose first move is a tool call is
+  # discarded. A speculative reply is never spoken until the committed
+  # transcript matches the words it was generated from.
+  preemptive:
+    enabled: true
+    max_concurrent: 1           # more than one is more than one copy of the
+                                # model's working set, on a contended GPU
+    max_per_minute: 20          # a stuttering transcript must not start a
+                                # generation every 200ms for a minute
+    # L7 — being capable is not a reason to act. Every miss is wasted GPU on a
+    # machine where a background job has already starved the model into
+    # 50-second turns. Below this hit rate speculation turns ITSELF off and
+    # records why, rather than waiting to be switched off by a person at 2am.
+    min_hit_rate: 0.35
+    warmup: 10                  # attempts before the hit rate is trusted;
+                                # judging it on three tries switches off good
+                                # features
+    cooldown_seconds: 120       # then try again — a freed GPU changes the answer
+    stable_seconds: 0.15        # text still being revised is worth waiting on
+    min_completeness: 0.6       # never guess on "...we should change the"
+    min_words: 2
+  # ── semantic turn detection (P1.2.3) ────────────────────────────────────
+  # silence_seconds below is a STOPWATCH, and a stopwatch cannot tell a
+  # thinking pause from an ending: "I think first we should change the...
+  # [2s] ...mobile architecture" gets answered over the top of you. Making
+  # the timer longer only trades interruptions for sluggishness.
+  #
+  # So the words are consulted too. An utterance ending on "the", "and", "to"
+  # or "um" cannot be a finished sentence, and that is knowable with no model
+  # and no extra waiting. Measured on the 35-utterance corpus in
+  # tests/realtime/_turn_corpus.py: 0% false endpoints, 0% missed.
+  turn_detection:
+    # false = the old stopwatch behaviour (break the moment VAD reports quiet)
+    enabled: true
+    soft_pause_seconds: 0.45   # shorter than this is never an ending alone
+    hard_pause_seconds: 1.2    # this long IS an ending unless the words object
+    commit_threshold: 0.6      # combined probability needed to commit
+    linguistic_weight: 0.6     # how much the words count vs the pause
+    # ── prosody (P1.2.5, DECISION-8) ──────────────────────────────────────
+    # A cascade destroys tone at the transcription step: whisper returns
+    # words, not the fact that you trailed off or that your pitch rose. Those
+    # are the strongest end-of-turn cues human listeners use, and an
+    # end-to-end speech model keeps them for free. We cannot — but the
+    # waveform is right there and was being thrown away after transcription.
+    #
+    # Read on the CPU, in numpy, once a pause starts. Falling pitch with
+    # decaying energy is phrase-final; flat pitch at full volume is
+    # mid-thought, which is the case the WORDS cannot catch. Silence and
+    # noise read as UNKNOWN and contribute nothing, which is most of the time.
+    prosody: true
+    prosody_weight: 0.25       # modest: right about direction far more often
+                               # than about anything else
+    # Ceiling. Someone who trails off mid-sentence must still get an answer —
+    # waiting forever for grammar that is never coming is a worse failure.
+    max_wait_seconds: 3.0
+  # ── source gating (P1.2.4) ──────────────────────────────────────────────
+  # Full duplex means listening WHILE she speaks, so muting during playback is
+  # not an option — it would stop self-echo perfectly and destroy barge-in
+  # with it. Instead audio captured during playback is SUSPECT, and the gate
+  # weighs whether it is her voice or yours. Where evidence is genuinely
+  # ambiguous it rejects: one self-transcription becomes a turn, which
+  # produces a reply, which is heard, which becomes a turn.
+  source_gate:
+    echo_tail_seconds: 0.8   # speaker decay and reverb outlast playback
+    barge_energy_ratio: 2.3  # how much louder than her echo you must be
+    echo_overlap: 0.5        # word match with her own speech that reads as echo
+  silence_rms: 0.010       # energy-mode only
+  max_seconds: 30          # hard cap on a single utterance
+  min_seconds: 0.5         # ignore blips shorter than this (cuts noise hallucinations)
+  # barge-in: CUT HER OFF by talking over her — she stops mid-sentence and listens,
+  # so it's a real conversation, not walkie-talkie. echo-gated (she won't trip on her
+  # own voice). best with headphones; on speakers just speak clearly over her. tune:
+  barge_in: true
+  barge_factor: 2.3        # how much louder than her echo your voice must be (higher = less sensitive)
+  barge_min_speech: 0.28   # seconds of sustained speech to count as a real interruption
+  # CONTINUOUS TALK: when you cut her off, she RECORDS what you said over her and
+  # runs it as the next command — no waiting, no repeating yourself. the words of
+  # the interruption ARE the next turn.
+  barge_capture: true
+  barge_capture_max: 12    # max seconds of interruption speech to capture
+  # NO DEAD AIR: keep the mic hot while she THINKS too (between hearing you and
+  # replying) — a follow-up like "...and also check the logs" is captured and
+  # runs as the next command instead of vanishing.
+  listen_while_thinking: false
+  # after she finishes speaking, stay "deaf" this long so the speaker echo dies
+  # before listening again (raise it if she still hears herself on speakers).
+  speech_cooldown: 0.7
+
+tools:
+  # shell is disabled by default for safety.
+  allow_shell: false
+  sandbox_enabled: true
+  confirm_r2: true
+  allow_open_app: true     # let FRIDAY launch applications
+  # ── long jobs must not hold the conversation hostage (P1.4.5) ───────────
+  # first.talk.md §13-14. A tool call is a blocking function call inside the
+  # turn: run_shell alone allows 120s and the whole turn allows 90, so "run
+  # the test suite" leaves the voice loop inside a subprocess while you talk
+  # into a microphone nobody is reading.
+  #
+  # Any static list of fast/slow tools is wrong sometimes — git status is
+  # instant here and a minute long in a monorepo — so the deadline below is
+  # what makes being wrong survivable: an interactive tool that overruns is
+  # handed over to a mission and the conversation carries on.
+  missions:
+    interactive_deadline_seconds: 2.5   # §14's "~1-2s target", with headroom
+    max_seconds: 1800                   # a mission with no bound is a leak
+                                        # with a friendly name
+    max_concurrent: 4
+  notes_file: friday_notes.md
+  # generated docs/summaries/writing get filed here (timestamped .md files)
+  notes_dir: ../friday-notes
+  # persistent terminal sandbox: the working dir survives across run_shell calls
+  # (cd sticks like a real terminal). this is the DEFAULT start dir, NOT a jail —
+  # she can cd anywhere. blank "" = start in the backend folder.
+  sandbox_dir: ../sandbox
+  shell_timeout: 240       # default seconds before a foreground command is killed
+                           # (FRIDAY can pass a bigger per-command timeout for installs)
+  shell_output_limit: 6000 # max chars of output read back per command
+
+# ── skills: teachable how-tos (skills/*.md) FRIDAY learns and follows ─────────
+# each skill = one markdown file: a title, a one-line "when to use", then the
+# steps. she sees the index every turn and pulls the full how-to with use_skill;
+# learn_skill saves new ones so she actually learns and remembers across sessions.
+skills:
+  dir: ../skills
+
+# ── exploration: FRIDAY learns on her OWN ─────────────────────────────────────
+# when idle (not mid-conversation) she picks a topic — from her curiosity queue,
+# or what she figures is worth knowing for boss — researches it on the web, and
+# saves it to long-term memory (RAG). this is what makes her GROW, not just react.
+# needs web.enabled. set enabled:false to make her only learn when explicitly asked.
+exploration:
+  enabled: true
+  interval: 1800       # seconds between self-learning sessions (only while idle)
+  max_per_day: 6       # cap daily self-study sessions (web + model cost)
+
+# ── proactive: FRIDAY talks to YOU first — this is what makes her not feel like
+# a call-and-response tool. runs a quiet background loop (starts automatically at
+# boot, no GUI toggle needed) that, every `interval` seconds while you're not mid-
+# conversation, may: offer a genuinely useful suggestion (battery low, been at this
+# a while), share something she explored on her own, or ask a light get-to-know-you
+# question about YOU specifically (not just topics — this is curiosity about boss
+# as a person, distinct from `exploration` above). never interrupts an active turn.
+proactive:
+  enabled: true
+  interval: 90              # seconds between idle check-ins
+  getknow_chance: 0.35      # odds of asking a get-to-know-you question on a given check-in
+  getknow_cooldown: 1200    # min seconds between get-to-know-you questions (20 min)
+
+# ── self-improvement: FRIDAY turns her own successful multi-step procedures ────
+# into reusable skills (in the background, after she does them by hand), so she
+# gets faster and more reliable over time. set false to disable auto-skilling.
+self_improve:
+  enabled: true
+
+# ── real-time perception: FRIDAY watches the screen LIVE and reacts to events ──
+# AS they happen (an error appears, a build/test finishes, a crash). cheap frame-
+# diffing gates the vision model so it only "looks closely" when something changes
+# — real-time without constant cost. opt-in (uses the vision model + some CPU).
+perception:
+  enabled: false        # set true to turn on live screen perception
+  poll: 3               # seconds between cheap frame checks (diff only, no model)
+  change_threshold: 0.06  # 0..1 — how much must change to trigger a close look
+  understand_cooldown: 18 # min seconds between vision-model understandings
+  alert_cooldown: 45    # min seconds between spoken alerts
+
+# ── affective awareness: FRIDAY reads boss's mood from the camera and ADAPTS ───
+# her tone (gentle when tired/stressed, brief when focused, upbeat when he's up).
+# the mood is injected into every turn. needs vision + proactive/WATCH on. opt-in
+# (uses the camera + vision model now and then). she can also read_mood on demand.
+affect:
+  enabled: false
+
+# ── persona / self-updating memory (soul.md + profile.md) ─────────────────
+# soul.md  = who friday is + how she behaves (you edit it to shape her).
+# profile.md = durable facts about you, auto-learned from conversation.
+# both are injected into every turn, so friday ALWAYS knows them (unlike RAG,
+# which ranks and can miss things — this is why she now reliably knows your name).
+persona:
+  enabled: true
+  dir: ../persona
+  auto_learn: true         # after each turn, extract durable user facts -> profile
+  heartbeat_every: 5       # write a session reflection to heartbeat.md every N turns
+
+memory:
+  enabled: true
+  # Obsidian vault = FRIDAY's SECOND BRAIN: a graph of linked markdown notes she
+  # builds + uses (typed folders people/projects/concepts/learned/journal/notes,
+  # frontmatter, [[wikilinks]], daily notes, an index.md map-of-content). Open it
+  # in Obsidian and watch the graph grow. To use YOUR existing personal vault as
+  # her brain, point obsidian_vault at its absolute path (e.g. C:/Users/you/MyVault).
+  # Relative paths resolve against backend/.
+  obsidian_vault: ../vault
+  notes_subfolder: baymax-memories   # legacy bucket; new notes go to typed folders
+  chroma_path: ../vault/.chroma      # vector index location
+  recall_k: 4                        # how many memories to pull per turn
+  index_on_start: false              # re-index the vault when FRIDAY boots
+  # periodically re-check that every vault file is indexed in BOTH Postgres
+  # and ChromaDB, re-indexing anything drifted and clearing orphaned entries
+  # for files no longer in the vault (see Memory.reconcile_drift). Runs on
+  # the chief-routines scheduler thread; 0 or less disables it.
+  reconcile_interval_hours: 6
+
+web:
+  enabled: true                      # allow internet access (duckduckgo)
+
+# ── GUI link: the frontend (run_frontend.sh) is a SEPARATE thin client that
+# connects to this backend over a local websocket. backend = brains + models;
+# frontend = display only. run the backend first, then the frontend.
+gui:
+  enabled: true
+  port: 8766
+
+# ── phone: FRIDAY's link to your android phone (mobile/README.md) ────────────
+# the FRIDAY Companion app connects here over websocket and streams phone
+# context (battery, current app, notifications). put the same token in the app.
+phone:
+  enabled: true
+  host: 0.0.0.0            # listen on all interfaces so the phone can reach it
+  port: 8765
+  # NOTE: the shared secret lives in .env as PHONE_HUB_TOKEN, never here —
+  # this file is committed to git. Generate one with ./scripts/rotate-secrets.sh
+  token: ""               # empty = use PHONE_HUB_TOKEN from the environment
+  announce: true          # speak important phone notifications the moment they arrive
+  announce_all: false     # true = announce EVERY app's notifications (spammy);
+                          # false = only chats/social/calls/email
+  # smart notification throttling (stops the "speaks every notification" flood):
+  announce_cooldown: 300  # seconds — after announcing from a person/app, stay quiet
+                          # for this long no matter how many more they send (counts them)
+  announce_min_gap: 0     # seconds — extra forced spacing between ANY two spoken
+                          # notifications. 0 = off (her speaking pace is the throttle)
+  chat_speak: false       # when you chat from the APP, also speak the reply on the PC?
+                          # false = reply only shows in the app (you're away from the pc)
+
+# ── chief of staff: goals, tasks, routines ──────────────────
+# friday tracks your goals + tasks, keeps a journal, and runs daily routines:
+# a morning brief, a night report, and a weekly review. stored as editable
+# markdown/json in agenda/ (open it in obsidian).
+chief:
+  enabled: true
+  dir: ../agenda
+  morning_brief_at: "09:00"   # HH:MM, 24h. empty "" to disable a routine
+  night_report_at: "22:00"
+  weekly_review_at: "sun 20:00"   # "ddd HH:MM" (mon/tue/.../sun)
+
+# ── vision: FRIDAY's eyes ──────────────────────────────────────────────────
+# camera comes in over NDI (your laptop webcam → NDI → here; no OBS needed).
+# screens are grabbed with mss. images are answered by a local multimodal model
+# (gemma4 — gpt-oss is text-only and calls vision as tools).
+vision:
+  enabled: true
+  # SMALL dedicated vision model (~3GB) so it fits in VRAM ALONGSIDE gpt-oss:20b —
+  # no model-swapping, so she stays fast. it turns the image into text, which
+  # gpt-oss (the orchestrator/tool-caller) then reasons over. gemma4:12b (7.6GB)
+  # forced a swap every time and was slow; this is the smart-routing fix.
+  model: qwen2.5vl:3b      # great at screen text + scenes. (moondream = even smaller)
+  ndi_source: null         # substring of the NDI source name; null = first found
+  max_width: 1280          # downscale frames sent to the vision model (speed)
+  keep_alive: 5m           # stay warm a few min so repeated camera/screen looks are
+                           # instant (3GB; fits alongside the resident gpt-oss on 32GB)
+  # ambient awareness OFF by default so the vision model only loads ON DEMAND
+  # (keeps VRAM lean — gpt-oss stays resident, vision loads only when you ask to
+  # see something, then unloads). turn on if you want proactive screen-watching.
+  ambient: false
+  ambient_interval: 90     # seconds between glances (only if ambient: true)
+
+# ── MCP agent layer ("USB-C for AI tools") ────────────────────────────────
+# Each server's tools are auto-discovered and handed to the brain — no Python
+# changes needed to add a capability. Path placeholders you can use in args:
+#   {workspace}    -> ../workspace (scratch folder, auto-created)
+#   {repo}         -> this repo
+#   {projectroot}  -> the folder that holds this repo
+#   {home}         -> your home folder
+# First boot downloads each server (npx=Node, uvx=Python); they fail gracefully.
+mcp:
+  enabled: true
+  workspace: ../workspace
+  # ── tool-payload budget ────────────────────────────────────────────────────
+  # EVERY model request re-sends every tool schema, so the tool list is a fixed
+  # prefill tax on each turn's time-to-first-word. Measured here: 11 tools ->
+  # first word at 0.43s, 61 tools -> 0.50-0.68s, and 124 MCP tools were live.
+  # Long MCP descriptions dominate that payload, so they are TRUNCATED (at a
+  # word boundary) rather than tools being dropped — every capability stays,
+  # only the verbosity goes. Raise if the model starts picking tools poorly.
+  max_description_chars: 240
+  # Drop whole tools by glob, matched on the exposed name or "server:name".
+  # Empty by default: nothing is silently removed. Browser-automation tools are
+  # the usual candidates here — the system prompt already tells her to use
+  # open_url instead of browser_navigate for opening links, so on a voice-first
+  # setup they are mostly payload. Uncomment to reclaim that prefill:
+  #   exclude_tools: ["browser_*"]
+  exclude_tools: []
+  # Every tool a server brings is described to the model on every turn, and a small
+  # model has little room: with all of them on, a turn needs ~19,000 tokens and does
+  # not fit in the 16,384 window above. So only the light ones start switched on.
+  # Turn others on in config.local.yaml, a few at a time, for example:
+  #   mcp: {servers: {git: {enabled: true}, filesystem: {enabled: true}}}
+  # Rough cost in tokens: browser 5000, filesystem 2100, context7 1400, git 1300,
+  # memory-graph 1200, sequential-thinking 1000, sqlite 350, time 250.
+  # github and docker reach outside this folder with real power: think first.
+  servers:
+    # FRIDAY's OWN server: music transport (play/next/prev/pause) + setup_workspace
+    # (opens claude/spotify/notes and reads yesterday's work log). runs in our venv.
+    friday-workspace:
+      command: "{python}"
+      args: ["{backend}/mcp_servers/friday_server.py"]
+      # customise what 'set up my workspace' opens (uri / path / exe):
+      env:
+        FRIDAY_WORKSPACE_APPS: '[{"name":"Claude","target":"https://claude.ai/new"},{"name":"Spotify","target":"spotify:"},{"name":"Notes","target":"{repo}/friday-notes"}]'
+      timeout: 60
+    # file access (read/write/move/search). starts narrow on purpose: only the
+    # workspace/ folder. widen to {repo}, {projectroot} (the folder that holds
+    # this repo) or {home} once you trust her with more.
+    filesystem:
+      enabled: false
+      command: npx
+      args: ["-y", "@modelcontextprotocol/server-filesystem", "{workspace}"]
+      timeout: 120
+    # fetch + read any web page as markdown
+    fetch:
+      command: uvx
+      args: ["--with", "mcp>=1.23.0,<2.0", "mcp-server-fetch"]
+      timeout: 120
+    # persistent knowledge graph (long-term structured memory)
+    memory-graph:
+      enabled: false
+      command: npx
+      args: ["-y", "@modelcontextprotocol/server-memory"]
+      timeout: 120
+    # browser control (open pages, click, type, screenshot) via Playwright.
+    # first run downloads a Chromium build — boot will be slow the first time.
+    browser:
+      enabled: false
+      command: npx
+      args: ["-y", "@playwright/mcp@latest"]
+      timeout: 240
+    # current time + timezone conversion (no setup, no repo needed)
+    time:
+      enabled: false
+      command: uvx
+      args: ["--with", "mcp>=1.23.0,<2.0", "mcp-server-time"]
+      timeout: 120
+    # structured multi-step planning / chain-of-thought scratchpad
+    sequential-thinking:
+      enabled: false
+      command: npx
+      args: ["-y", "@modelcontextprotocol/server-sequential-thinking"]
+      timeout: 120
+    # a local SQLite database FRIDAY can query and write (auto-created on first use)
+    sqlite:
+      enabled: false
+      command: uvx
+      args: ["--with", "mcp>=1.23.0,<2.0", "mcp-server-sqlite", "--db-path", "{workspace}/friday.db"]
+      timeout: 120
+    # context7 — up-to-date docs/code for ANY library (react, pytorch, pandas…).
+    # NO api key. huge for coding/ml — friday gets current, version-correct api info.
+    context7:
+      enabled: false
+      command: npx
+      args: ["-y", "@upstash/context7-mcp"]
+      timeout: 120
+    # github — repos, issues, PRs, code search, commits (official server via docker)
+    # SECURITY: the token comes from the ENVIRONMENT (${VAR} is expanded at boot),
+    # never hardcode it here — this file is committed to git. set it before boot:
+    #   export GITHUB_PERSONAL_ACCESS_TOKEN=github_pat_...   (linux/mac)
+    #   $env:GITHUB_PERSONAL_ACCESS_TOKEN="github_pat_..."   (powershell)
+    github:
+      enabled: false
+      command: docker
+      args: ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN",
+             "ghcr.io/github/github-mcp-server"]
+      env: { GITHUB_PERSONAL_ACCESS_TOKEN: "${GITHUB_PERSONAL_ACCESS_TOKEN}" }
+      timeout: 240
+    # docker — full control of your local docker: list/run/stop/logs/inspect containers
+    docker:
+      enabled: false
+      command: uvx
+      args: ["--with", "mcp>=1.23.0,<2.0", "mcp-server-docker"]
+      timeout: 150
+    # ── NEW: high-value servers added 2026-06-29 ──────────────────────────
+    # git — full git operations (log, diff, branch, commit, status, blame…)
+    # on the PROJECT-FRIDAY repo so friday can inspect her own codebase.
+    git:
+      enabled: false
+      command: uvx
+      args: ["--with", "mcp>=1.23.0,<2.0", "mcp-server-git", "--repository", "{repo}"]
+      timeout: 120
+    # weather — free real-time weather + forecasts via Open-Meteo (no API key ever).
+    # friday can answer "what's the weather?" / "will it rain tomorrow?" out of the box.
+    weather:
+      command: uvx
+      args: ["--with", "mcp>=1.23.0,<2.0", "--from", "open-meteo-mcp", "open_meteo_mcp"]
+      timeout: 120
+    # python-sandbox — disabled: requires 'deno' runtime (not installed).
+    # to enable: install deno (https://deno.com/), then uncomment below.
+    # python-sandbox:
+    #   command: uvx
+    #   args: ["mcp-run-python", "stdio"]
+    #   timeout: 180
+    # calculator — arithmetic / unit conversion / expression evaluation.
+    calculator:
+      command: uvx
+      args: ["--with", "mcp>=1.23.0,<2.0", "mcp-server-calculator"]
+      timeout: 60
+    # ── more you can add (uncomment + add your key): ──
+    # tavily — best AI web-research api (free tier). key: https://app.tavily.com
+    # tavily:
+    #   command: npx
+    #   args: ["-y", "tavily-mcp"]
+    #   env: { TAVILY_API_KEY: "tvly-..." }
+    #   timeout: 120
+    # git — operations on a repo; point --repository at an ACTUAL git repo
+    #   (NOT {projectroot}, which isn't one, or it always errors):
+    # git:
+    #   command: uvx
+    #   args: ["mcp-server-git", "--repository", "{workspace}"]
+    #   timeout: 120
+    # everything — reference server bundling echo/add/longRunning demo tools:
+    # everything:
+    #   command: npx
+    #   args: ["-y", "@modelcontextprotocol/server-everything"]
+    #   timeout: 120
+    # github — issues/PRs/repos (needs GITHUB_PERSONAL_ACCESS_TOKEN in env):
+    # github:
+    #   command: npx
+    #   args: ["-y", "@modelcontextprotocol/server-github"]
+    #   env: { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_..." }
+    #   timeout: 120
+    #
+    # ── productivity / automation (need an API key — drop yours in env) ──
+    # notion — read/write your notion workspace:
+    # notion:
+    #   command: npx
+    #   args: ["-y", "@notionhq/notion-mcp-server"]
+    #   env: { NOTION_API_KEY: "secret_..." }
+    #   timeout: 120
+    # slack — read/post messages in your workspace:
+    # slack:
+    #   command: npx
+    #   args: ["-y", "@modelcontextprotocol/server-slack"]
+    #   env: { SLACK_BOT_TOKEN: "xoxb-...", SLACK_TEAM_ID: "T..." }
+    #   timeout: 120
+    # brave-search — privacy web search with a generous free tier:
+    # brave-search:
+    #   command: npx
+    #   args: ["-y", "@modelcontextprotocol/server-brave-search"]
+    #   env: { BRAVE_API_KEY: "..." }
+    #   timeout: 120
+    # google-maps — directions, places, geocoding:
+    # google-maps:
+    #   command: npx
+    #   args: ["-y", "@modelcontextprotocol/server-google-maps"]
+    #   env: { GOOGLE_MAPS_API_KEY: "..." }
+    #   timeout: 120
+    # google-drive — search/read your drive files:
+    # gdrive:
+    #   command: npx
+    #   args: ["-y", "@modelcontextprotocol/server-gdrive"]
+    #   timeout: 120
+    # obsidian — direct vault access via the Obsidian Local REST API plugin
+    #   (install that plugin in Obsidian, copy its api key). note: friday ALSO has
+    #   native vault memory (memory.py) + filesystem access, so this is optional:
+    # obsidian:
+    #   command: uvx
+    #   args: ["mcp-obsidian"]
+    #   env: { OBSIDIAN_API_KEY: "...", OBSIDIAN_HOST: "127.0.0.1" }
+    #   timeout: 120
+    # docker — start/stop/inspect containers:
+    # docker:
+    #   command: uvx
+    #   args: ["docker-mcp"]
+    #   timeout: 120
+    # NOTE on "Windows Control MCP" (mcp.md): friday already controls windows via
+    # the built-in run_shell (powershell: apps, volume, windows) + open_app — no
+    # separate server needed.
+    # puppeteer — alt browser automation (if you prefer it over playwright):
+    # puppeteer:
+    #   command: npx
+    #   args: ["-y", "@modelcontextprotocol/server-puppeteer"]
+    #   timeout: 180

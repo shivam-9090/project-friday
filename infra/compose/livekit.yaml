@@ -1,0 +1,12 @@
+# LiveKit Server Configuration
+port: 7880
+bind_addresses:
+  - ""
+rtc:
+  port_range_start: 50000
+  port_range_end: 50010
+  use_external_ip: false
+keys:
+  # devkey: secret
+  # Loaded at startup or set dynamically. Recommended to keep it simple for local private tailnet.
+  devkey: "secret"

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" role="img" aria-label="Your voice, typing or phone goes to the control plane, which uses the local model, memory and tools. Risky tools ask you first." font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5fd6ea"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ffb84d"/></marker>
+  </defs>
+  <rect width="960" height="420" rx="14" fill="#070c14"/>
+  <rect x="222" y="40" width="714" height="340" rx="12" fill="none" stroke="#24405a" stroke-dasharray="5 5"/>
+  <text x="240" y="64" fill="#7f9bb3" font-size="13">your computer</text>
+  <g fill="#0e1826" stroke="#2c4a66">
+    <rect x="24" y="92" width="150" height="56" rx="8"/><rect x="24" y="182" width="150" height="56" rx="8"/><rect x="24" y="272" width="150" height="56" rx="8"/>
+    <rect x="256" y="92" width="170" height="56" rx="8"/><rect x="256" y="182" width="170" height="56" rx="8"/>
+    <rect x="504" y="132" width="170" height="106" rx="8" stroke="#5fd6ea" stroke-width="1.5"/>
+    <rect x="752" y="84" width="164" height="56" rx="8"/><rect x="752" y="168" width="164" height="56" rx="8"/><rect x="752" y="252" width="164" height="56" rx="8"/>
+    <rect x="504" y="304" width="170" height="52" rx="8" stroke="#ffb84d"/>
+  </g>
+  <g fill="#e8f4fb" font-size="15" font-weight="600" text-anchor="middle">
+    <text x="99" y="116">You speak</text><text x="99" y="206">You type</text><text x="99" y="296">Your phone</text>
+    <text x="341" y="116">Hearing + voice</text><text x="341" y="206">Desktop window</text>
+    <text x="589" y="176">Control plane</text>
+    <text x="834" y="108">Brain</text><text x="834" y="192">Memory</text><text x="834" y="276">Tools</text>
+    <text x="589" y="327">Asks you first</text>
+  </g>
+  <g fill="#8fa9bf" font-size="12" text-anchor="middle">
+    <text x="99" y="134">"hey friday"</text><text x="99" y="224">in the window</text><text x="99" y="314">experimental</text>
+    <text x="341" y="134">Whisper, Kokoro</text><text x="341" y="224">PySide6 + QML</text>
+    <text x="589" y="197">turns, permissions,</text><text x="589" y="213">jobs, reminders</text>
+    <text x="834" y="126">Ollama model</text><text x="834" y="210">Postgres, notes</text><text x="834" y="294">apps, web, MCP</text>
+    <text x="589" y="345">texts, calls, deletes</text>
+  </g>
+  <g stroke="#5fd6ea" stroke-width="1.5" fill="none">
+    <path d="M174 120H254" marker-end="url(#a)" marker-start="url(#a)"/>
+    <path d="M174 210H254" marker-end="url(#a)" marker-start="url(#a)"/>
+    <path d="M341 148V180" marker-end="url(#a)" marker-start="url(#a)"/>
+    <path d="M426 120H466V168H502" marker-end="url(#a)" marker-start="url(#a)"/>
+    <path d="M674 160H712V112H750" marker-end="url(#a)" marker-start="url(#a)"/>
+    <path d="M674 196H750" marker-end="url(#a)" marker-start="url(#a)"/>
+    <path d="M174 300H466V214H502" marker-end="url(#a)" marker-start="url(#a)"/>
+  </g>
+  <g stroke="#ffb84d" stroke-width="1.5" fill="none">
+    <path d="M589 238V302" marker-end="url(#b)"/>
+    <path d="M674 330H834V310" marker-end="url(#b)"/>
+  </g>
+  <g fill="#ffb84d" font-size="12"><text x="598" y="276">risky action</text><text x="690" y="348">only after your yes</text></g>
+</svg>

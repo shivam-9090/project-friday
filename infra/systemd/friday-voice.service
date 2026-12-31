@@ -1,0 +1,25 @@
+[Unit]
+# The on-desktop voice loop: microphone -> VAD -> STT -> orchestrator -> TTS.
+# Every turn it produces is routed through ConversationOrchestrator.process_turn,
+# so the cognitive kernel and FastPath apply here exactly as on the API.
+#
+# Previously named friday-fvpu.service, which was misleading: the FVPU is a
+# library inside the kernel, not a separate process.
+Description=FRIDAY Desktop Voice Loop
+After=network.target friday-api.service
+Requires=friday-api.service
+
+[Service]
+Type=simple
+User=YOUR_USER
+WorkingDirectory=/opt/project-friday
+EnvironmentFile=/opt/project-friday/infra/systemd/friday.env
+ExecStart=/opt/project-friday/.venv/bin/python backend/server.py
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=friday-voice
+
+[Install]
+WantedBy=multi-user.target

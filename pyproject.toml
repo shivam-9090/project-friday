@@ -1,0 +1,71 @@
+[project]
+name = "project-friday"
+version = "0.1.0"
+description = "FRIDAY: a voice assistant that runs on your own computer, with memory, screen vision and real tools"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    # audio in / out
+    "sounddevice>=0.5.5",
+    "soundfile>=0.14.0",
+    "numpy>=2.3.5",
+    "scipy>=1.12",
+    # speech to text, voice activity, text to speech
+    "faster-whisper>=1.2.1",
+    "silero-vad>=6.2.1",
+    "kokoro-onnx>=0.5.0",
+    "edge-tts>=7.2.8",
+    "pyttsx3>=2.99",
+    "torch>=2.11.0",
+    "torchaudio>=2.11.0",
+    # memory, web, tools
+    "chromadb>=1.5.9",
+    "ddgs>=9.14.4",
+    "mcp>=1.28.1,<2",
+    "requests>=2.34.2",
+    "pyyaml>=6.0.2",
+    "jsonschema>=4.26.0",
+    # eyes: screen and webcam
+    "opencv-python>=4.13.0.92",
+    "mss>=10.2.0",
+    "pillow>=12.2.0",
+    # desktop screen
+    "PySide6>=6.11.1",
+    "psutil>=7.2.2",
+    # control plane
+    "fastapi>=0.136.3",
+    "uvicorn>=0.49.0",
+    "websockets>=16.0",
+    "pydantic>=2.13.4",
+    "pydantic-settings>=2.14.2",
+    "sqlalchemy>=2.0.31",
+    "asyncpg>=0.29.0",
+    "pgvector>=0.3.2",
+    "redis>=5.0.7",
+    "arq>=0.25.0",
+    "pyjwt[crypto]>=2.8.0",
+    "aiohttp>=3.14.1",
+    "anyio>=4.14.1",
+    "httpx>=0.28.1",
+    "watchdog>=4.0.0",
+]
+
+[project.optional-dependencies]
+# live voice calls from the phone app (LiveKit)
+realtime = [
+    "livekit>=0.18.2",
+    "livekit-agents>=0.12.3",
+    "livekit-plugins-openai>=0.7.3",
+    "livekit-plugins-silero>=0.7.2",
+]
+# a camera on another computer, sent over the network (needs the NDI runtime)
+ndi = ["ndi-python>=6.3.2.3"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.3.0",
+    "mypy>=1.9.0"
+]

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the orb's core: a soft radial glow, tinted at runtime by state -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="65dp"
+        android:startColor="@color/orb_core_start"
+        android:centerColor="@color/orb_core_center"
+        android:endColor="@color/orb_core_end" />
+</shape>

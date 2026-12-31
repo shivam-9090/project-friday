@@ -1,0 +1,20 @@
+[Unit]
+Description=FRIDAY Background Job Worker
+After=network.target docker.service friday-api.service
+Requires=friday-api.service
+
+[Service]
+Type=simple
+User=YOUR_USER
+WorkingDirectory=/opt/project-friday
+EnvironmentFile=/opt/project-friday/infra/systemd/friday.env
+# Place-holder for Milestone F: runs the arq worker process
+ExecStart=/opt/project-friday/.venv/bin/python -m arq apps.worker.main.WorkerSettings
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=friday-worker
+
+[Install]
+WantedBy=multi-user.target

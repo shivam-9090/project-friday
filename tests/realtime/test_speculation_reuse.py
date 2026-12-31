@@ -89,7 +89,8 @@ def test_the_system_note_still_reaches_the_model():
 
     brain.accept_speculation("hello", "hi.", extra_system="be brief")
 
-    assert any(m.get("content") == "be brief" for m in brain.messages)
+    assert any("be brief" in (m.get("content") or "") for m in brain.messages
+               if m["role"] == "system")
 
 
 # ── the reply obeys the voice contract ──────────────────────────────────────

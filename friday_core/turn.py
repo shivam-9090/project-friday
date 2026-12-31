@@ -28,6 +28,12 @@ _EMOTION_TAG = re.compile(
     re.IGNORECASE,
 )
 
+# Small models invent tags of their own: "[done] boss, got you", "[noting] boss,
+# added...", "[i'm checking the clock] one sec". Words in square brackets that
+# OPEN a reply are stage directions. A link "[docs](...)", a checkbox "[x]" and
+# brackets further on are real content and stay.
+_LEADING_TAG = re.compile(r"^\s*\[\s*[a-z][a-z'’, \-]{1,48}\](?!\()\s*", re.IGNORECASE)
+
 
 @dataclass
 class ToolEvent:
@@ -226,6 +232,7 @@ class TurnOutput:
         # is not in it. Nobody says a bracketed word aloud, whatever it is, so
         # for SPEECH the safe rule is the general one.
         text = re.sub(r"^\s*[\[(]\s*[a-zA-Z][a-zA-Z\- ]{0,18}\s*[\])]\s*", "", text)
+        text = _LEADING_TAG.sub("", text)
 
         # Emoji and other pictographs. kokoro has no pronunciation for them,
         # so they either come out as silence or as a mangled noise mid-word.
@@ -264,6 +271,7 @@ class TurnOutput:
         text = re.sub(r"<tool_call>.*?</tool_call>", "", text, flags=re.DOTALL | re.IGNORECASE)
         text = re.sub(r"</?tool_call[^>]*>", "", text, flags=re.IGNORECASE)
         text = _EMOTION_TAG.sub("", text)
+        text = _LEADING_TAG.sub("", text)
 
         # Remove JSON tool-call blobs but keep code fences (display can show code)
         text = TurnOutput._strip_json_blobs(text, ["tool", "name", "role", "content", "type", "action", "command", "result"])

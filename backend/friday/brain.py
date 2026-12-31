@@ -13,7 +13,7 @@ import time
 
 import requests
 
-from . import logbook
+from . import grounding, logbook
 from .delivery import DeliveryPlanner
 from friday_core.turn import TurnOutput, ToolEvent
 from friday_core.observability.errors import FridayError
@@ -169,7 +169,7 @@ class Brain:
             base = (base + "\n\nearlier in this conversation (rolling summary — these "
                     "things already happened, treat them as remembered):\n"
                     + self._session_summary)
-        return base
+        return base + "\n\n" + grounding.RULES
 
     def _check(self):
         try:
@@ -769,8 +769,9 @@ class Brain:
         hint = self._habit_hint(user_text)
         if hint:
             self._inject(hint)
-        if extra_system:
-            self._inject(extra_system)
+        # One block, not two: every injected message takes a place in the live
+        # window that a real turn could have had.
+        self._inject("\n".join(x for x in (grounding.clock(), extra_system) if x))
         self.messages.append({"role": "user", "content": user_text})
         return self._want_think(user_text)
 
@@ -837,14 +838,32 @@ class Brain:
             self.messages.append({"role": "tool", "name": name, "content": result})
         return False
 
+    @staticmethod
+    def _deliver_grounded(skipped, msg: dict, deliver, say) -> str:
+        """Speak the final reply, or an honest line if it is still a guess."""
+        if skipped is None:
+            deliver()
+            return (msg.get("content") or "").strip()
+        logbook.get().warning(f"[brain] still no tool for '{skipped.kind}' — not saying the guess")
+        msg["content"] = skipped.sorry           # history must not keep the guess either
+        if say:
+            say(skipped.sorry)
+        return skipped.sorry
+
+    def _tool_names(self) -> list[str]:
+        return [s["function"]["name"] for s in self.tools.schemas()] if self.tools else []
+
     def _turn_loop(self, user_text: str, generate, max_tool_rounds: int,
-                   extra_system: str | None, num_predict: int | None) -> TurnOutput:
+                   extra_system: str | None, num_predict: int | None,
+                   say=None) -> TurnOutput:
         """The tool-calling loop shared by both response modes.
 
         Args:
             generate: callable(messages, think, num_predict) -> (assistant_message,
                 calls, deliver). `deliver` is a zero-arg callable the loop invokes
                 once, on the final round only, to flush buffered speech.
+            say: speaks one sentence. Only for a line written here instead of by
+                the model, which `deliver` therefore cannot flush.
         """
         think = self._begin_turn(user_text, extra_system)
         self.last_trace = []
@@ -890,7 +909,10 @@ class Brain:
         error_count = [0]
 
         got_final_answer = False
-        for round_idx in range(max_tool_rounds):
+        nudged = False
+        round_idx = -1
+        while round_idx + 1 < max_tool_rounds:
+            round_idx += 1
             elapsed = time.time() - start_time
             if is_voice and elapsed > self._VOICE_DEADLINE_S:
                 logbook.get().warning("[brain] Voice turn exceeded 20s total deadline, breaking loop.")
@@ -914,8 +936,20 @@ class Brain:
             self.messages.append(msg)
 
             if not calls:
-                deliver()
-                reply = content.strip()
+                # Nothing has been spoken yet, so a guess can still be taken back.
+                skipped = grounding.check(user_text, content, [e.name for e in tool_events])
+                note = grounding.nudge(skipped, self._tool_names()) if skipped and not nudged else None
+                if note:
+                    logbook.get().warning(
+                        f"[brain] answered '{skipped.kind}' without a tool — asking again")
+                    nudged = True
+                    self.messages.pop()          # or the guess becomes the next example
+                    correction = {"role": "user", "content": note}
+                    self.messages.append(correction)
+                    self._ephemeral.append(correction)
+                    max_tool_rounds += 1         # the guess must not cost the real answer
+                    continue
+                reply = self._deliver_grounded(skipped, msg, deliver, say)
                 got_final_answer = True
                 break
 
@@ -934,10 +968,11 @@ class Brain:
                 self.messages + [{"role": "user",
                                   "content": "give me your final spoken answer now."}],
                 think, num_predict)
-            deliver()
             content = (msg.get("content") or "").strip()
             raw_content += content + "\n"
-            reply = content
+            reply = self._deliver_grounded(
+                grounding.check(user_text, content, [e.name for e in tool_events]),
+                msg, deliver, say)
 
         # A capped generation stops wherever the budget ran out, mid-word.
         # Spoken aloud that trails off into nothing.
@@ -1036,7 +1071,8 @@ class Brain:
 
             return msg, calls, deliver
 
-        return self._turn_loop(user_text, generate, max_tool_rounds, extra_system, num_predict)
+        return self._turn_loop(user_text, generate, max_tool_rounds, extra_system, num_predict,
+                               say=on_sentence)
 
     # ── preemptive generation (P1.3.2) ──────────────────────────────────────
     def speculate(self, user_text: str, num_predict: int | None = None):
@@ -1377,6 +1413,7 @@ class _Speculation:
         # loaded model on its context size, so a different one is a different
         # instance and every speculation would evict the resident model.
         messages = list(brain.messages) + [
+            {"role": "system", "content": grounding.clock()},
             {"role": "user", "content": self.user_text}]
         payload = {
             "model": brain.model, "messages": messages,
@@ -1438,9 +1475,11 @@ class _Speculation:
         """Whether this guess can be spoken as the answer.
 
         A guess that wanted a tool, errored, or produced nothing is not an
-        answer — it is a reason to run the real turn.
+        answer — it is a reason to run the real turn. Nor is one that should
+        have used a tool and did not: this path skips the check in _turn_loop.
         """
-        return bool(self.text.strip()) and not self.wanted_tool and self.error is None
+        return (bool(self.text.strip()) and not self.wanted_tool and self.error is None
+                and grounding.check(self.user_text, self.text, []) is None)
 
     def wait(self, timeout: float = 0.0) -> bool:
         return self.done.wait(timeout)

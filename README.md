@@ -34,13 +34,13 @@ https://github.com/user-attachments/assets/8b671123-313e-4b84-9af9-8ac540fcb4fa
 
 | | File | What you get |
 |---|---|---|
-| **Ubuntu 24.04 or newer, Debian 13** | [`project-friday_0.1.1_all.deb`](https://github.com/shivam-9090/project-friday/releases/latest) | FRIDAY in your apps menu |
-| **Android 8 or newer** | [`friday-companion-0.1.1.apk`](https://github.com/shivam-9090/project-friday/releases/latest) | The phone app, [experimental](#phone-app). It needs the desktop version |
+| **Ubuntu 24.04 or newer, Debian 13** | [`project-friday_0.1.2_all.deb`](https://github.com/shivam-9090/project-friday/releases/latest) | FRIDAY in your apps menu |
+| **Android 8 or newer** | [`friday-companion-0.1.2.apk`](https://github.com/shivam-9090/project-friday/releases/latest) | The phone app, [experimental](#phone-app). It needs the desktop version |
 
 Download the `.deb`, then:
 
 ```bash
-sudo apt install ~/Downloads/project-friday_0.1.1_all.deb
+sudo apt install ~/Downloads/project-friday_0.1.2_all.deb
 ```
 
 Open **FRIDAY** from your apps menu, or run `project-friday`. The file is small because the first

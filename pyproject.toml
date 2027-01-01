@@ -1,6 +1,6 @@
 [project]
 name = "project-friday"
-version = "0.1.1"
+version = "0.1.2"
 description = "FRIDAY: a voice assistant that runs on your own computer, with memory, screen vision and real tools"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"

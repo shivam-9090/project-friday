@@ -125,6 +125,18 @@ def build_manager(cfg) -> "MCPManager":
     return MCPManager(servers)
 
 
+def _from_saved_copy(cfg: dict) -> dict | None:
+    """The same server, started from the copy uvx or npx already downloaded.
+
+    Both ask the internet for a newer version first and give up without an
+    answer, so a server that worked yesterday did not start offline.
+    """
+    args = list(cfg.get("args", []))
+    if cfg.get("command") not in ("uvx", "npx") or "--offline" in args:
+        return None
+    return {**cfg, "args": ["--offline", *args]}
+
+
 class MCPManager:
     def __init__(self, servers_cfg: dict):
         # servers_cfg: name -> {command, args, env, cwd, timeout}
@@ -221,6 +233,15 @@ class MCPManager:
 
     async def _connect_one(self, name: str, cfg: dict):
         """Connect one MCP server. Raises on failure so _connect_all can record it."""
+        try:
+            await self._start_server(name, cfg)
+        except Exception:
+            saved = _from_saved_copy(cfg)
+            if saved is None:
+                raise
+            await self._start_server(name, saved)
+
+    async def _start_server(self, name: str, cfg: dict):
         params = StdioServerParameters(
             command=cfg["command"],
             args=cfg.get("args", []),
@@ -228,6 +249,7 @@ class MCPManager:
             cwd=cfg.get("cwd"),
         )
         started = asyncio.Event()
+        self._errors.pop(name, None)
 
         async def runner():
             try:

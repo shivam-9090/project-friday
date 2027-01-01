@@ -937,8 +937,9 @@ class Brain:
 
             if not calls:
                 # Nothing has been spoken yet, so a guess can still be taken back.
-                skipped = grounding.check(user_text, content, [e.name for e in tool_events])
-                note = grounding.nudge(skipped, self._tool_names()) if skipped and not nudged else None
+                skipped = grounding.check(user_text, content, tool_events)
+                note = (grounding.nudge(skipped, self._tool_names(), [e.name for e in tool_events])
+                        if skipped and not nudged else None)
                 if note:
                     logbook.get().warning(
                         f"[brain] the '{skipped.kind}' answer was a guess — asking again")
@@ -971,7 +972,7 @@ class Brain:
             content = (msg.get("content") or "").strip()
             raw_content += content + "\n"
             reply = self._deliver_grounded(
-                grounding.check(user_text, content, [e.name for e in tool_events]),
+                grounding.check(user_text, content, tool_events),
                 msg, deliver, say)
 
         # A capped generation stops wherever the budget ran out, mid-word.

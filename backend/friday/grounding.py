@@ -12,6 +12,10 @@ That one needs no tool, because this program knows the date and can compare.
 So `check` runs on every reply before it is spoken. It only speaks up when the
 user clearly asked for one of the things below, no fitting tool was used in this
 turn, and the reply still sounds like an answer. Everything else passes.
+
+A lookup that failed, or that only said it had started, is not a source either.
+Without internet, web_search answered "working on that now" and she went on with
+"mumbai's got a high of around 30°C".
 """
 from __future__ import annotations
 
@@ -56,7 +60,10 @@ def _re(pattern: str) -> re.Pattern:
 
 
 _DONE = _re(r"\b(?:done|added|saved|noted|created|written|wrote|opened|opening|launched|launching|"
-            r"scheduled|all set|got it|is set|i['’]ve|i['’]ll|you['’]ll|let me|on it)\b|['’]s (?:set|up|on|open)\b")
+            r"scheduled|adding|saving|setting|noting|creating|writing|scheduling|all set|got it|is set|i['’]ve|i['’]ll|you['’]ll|let me|on it)\b|['’]s (?:set|up|on|open)\b")
+
+_LOOKUP = _re(r"weather|forecast|search|browse|navigate|read_page|fetch|news|price|score")
+_NO_GUESS = "i couldn't look that up just now, boss, and i don't want to guess."
 
 _NEEDS = (
     Need("weather",
@@ -89,14 +96,26 @@ _NEEDS = (
          _re(r"^\W*(?:(?:hey |ok |okay )?friday\W+)?(?:please |can you |could you |would you )*(?:open|launch)\b(?! (?:source|question|minded)\b)"),
          _re(r"open|launch|youtube|navigate|play|run_shell"), _DONE,
          "i didn't manage to open that, boss. want me to try again?"),
+    Need("live",
+         _re(r"\bwho won\b[^.?!]*\b(?:match|game|race|final|election|cup|title|tournament|series)\b"
+             r"|\b(?:price|score|exchange rate)\b[^.?!]*\b(?:now|today|latest|current|currently|yesterday|tonight|last night)\b"
+             r"|\b(?:latest|current|live|today['’]?s) (?:price|score|news|headlines|exchange rate)\b"),
+         _LOOKUP, _re(r"\d|\b(?:won|beat|lost|defeated)\b"), _NO_GUESS, is_action=False),
 )
+
+#: What a slow tool returns when it carries on in the background (missions.py).
+_STARTED = _re(r"\bnow — we can keep talking\b")
+_FAILED = _re(r"^\s*(?:\{?\s*[\"']?error\b|unknown tool\b|tool \S+ failed\b|could(?: not|n['’]t) (?:fetch|open|reach|load)\b)")
+_UNDER_WAY = _re(r"\b(?:still|let me|looking|searching|checking|loading|fetching|working on|on it|one moment|"
+                 r"a (?:moment|minute|second|sec)|give me|try(?:ing)? (?:again|a))\b")
+_FIGURE = _re(r"\d\s*(?:°|degrees?\b|celsius\b|fahrenheit\b|c\b|%)|[$₹€£]\s*\d|\d{1,3}(?:,\d{2,3})+")
 
 #: Temperature of a machine is a question for the system tools, not the sky.
 _NOT_WEATHER = _re(r"\b(?:gpu|cpu|processor|computer|pc|laptop|graphics|server|phone|oven|body|core)\b")
 #: "how do i add a task in jira?" asks for an explanation, not for a task.
 _HOW_TO = _re(r"\bhow (?:do|does|can|could|would|should|to)\b")
 _ADMITS = _re(r"\b(?:could\s?n['’]?t|cannot|can['’]?t|unable|not able|did\s?n['’]?t|do\s?n['’]?t have|have no|"
-              r"no tool|not available|unavailable|failed|error)\b")
+              r"no tool|not available|unavailable|failed|error|trouble|network issues?)\b")
 
 
 # ── the time and date, which this program knows better than any model ────────
@@ -141,8 +160,32 @@ def _check_clock(user_text: str, reply: str, now: _dt.datetime) -> Need | None:
                      "answer boss again with exactly that.)")
 
 
+def _found_something(tool) -> bool:
+    """Whether a lookup came back with an answer, not a failure or "on it"."""
+    result = str(getattr(tool, "result", "") or "")
+    return not (_STARTED.search(result) or _FAILED.search(result))
+
+
+def _check_empty_lookup(used: list, reply: str, kind: str = "lookup", sorry: str = _NO_GUESS) -> Need | None:
+    """A reply that states something although every lookup came back empty."""
+    lookups = [t for t in used if _LOOKUP.search(_name(t))]
+    if not lookups or any(_found_something(t) for t in lookups):
+        return None
+    honest = _ADMITS.search(reply) or _UNDER_WAY.search(reply)
+    if honest and not _FIGURE.search(reply):
+        return None
+    return Need(kind, _LOOKUP, _LOOKUP, _FIGURE, sorry, is_action=False)
+
+
+def _name(tool) -> str:
+    return getattr(tool, "name", tool)
+
+
 def check(user_text: str, reply: str, used_tools, now: _dt.datetime | None = None) -> Need | None:
-    """The need this reply skipped, or None when the reply is fine."""
+    """The need this reply skipped, or None when the reply is fine.
+
+    `used_tools` holds this turn's tool events, or just their names.
+    """
     user_text, reply = user_text or "", (reply or "").strip()
     if not reply:
         return None                     # an empty reply has its own fallback
@@ -153,24 +196,33 @@ def check(user_text: str, reply: str, used_tools, now: _dt.datetime | None = Non
     for need in _NEEDS:
         if not need.asked.search(user_text):
             continue
-        if (_HOW_TO if need.is_action else _NOT_WEATHER).search(user_text):
+        if need.is_action and _HOW_TO.search(user_text):
             continue
-        if any(need.tools.search(name) for name in used):
-            continue                    # tried it; failures are handled elsewhere
+        if need.kind == "weather" and _NOT_WEATHER.search(user_text):
+            continue
+        if any(need.tools.search(_name(tool)) for tool in used):
+            if need.is_action:
+                continue                # tried it; failures are handled elsewhere
+            return _check_empty_lookup(used, reply, need.kind, need.sorry)
         if _ADMITS.search(reply):
             continue                    # she is being honest about it
-        if need.answered.search(reply) or (need.is_action and "?" not in reply):
+        # Without a question back, it is an answer or a promise ("giving you the
+        # latest for mumbai…"), and with no tool call nothing would ever follow.
+        if need.answered.search(reply) or "?" not in reply:
             return need
-    return None
+    return _check_empty_lookup(used, reply)
 
 
-def nudge(need: Need, available) -> str | None:
-    """What to tell the model so that it uses the tool, or None if it has none."""
+def nudge(need: Need, available, tried=()) -> str | None:
+    """What to tell the model so that it uses the tool, or None if it has none.
+
+    A tool in `tried` already came back empty in this turn, so it is left out.
+    """
     if need.note:
         return need.note
-    fitting = [name for name in available if need.tools.search(name)]
+    fitting = [name for name in available if need.tools.search(name) and name not in tried]
     if not fitting:
         return None
     why = ("nothing was actually done" if need.is_action else "that answer would be a guess")
-    return (f"(automatic check, not boss: {why}, because no tool was used. call one of these "
+    return (f"(automatic check, not boss: {why}, because no tool backs it up. call one of these "
             f"tools now: {', '.join(fitting[:6])}. do not write an answer yet.)")
